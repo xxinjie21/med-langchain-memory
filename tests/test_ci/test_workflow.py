@@ -1,9 +1,8 @@
-"""Specification tests for the GitHub Actions CI workflow.
+"""GitHub Actions CI 工作流的规格测试。
 
-These tests parse ``.github/workflows/ci.yml`` with stdlib-only tooling
-(regular expressions) and assert the structural rules the project relies on:
-trigger branches, job presence, Python version matrix alignment with
-``pyproject.toml``, coverage gate, and pinned action versions.
+这些测试只用标准库工具（正则表达式）解析 ``.github/workflows/ci.yml``，
+断言项目赖以成立的结构性规则：触发分支、作业是否存在、Python 版本矩阵与
+``pyproject.toml`` 对齐、覆盖率门禁，以及 action 版本是否固定。
 """
 
 from __future__ import annotations
@@ -19,10 +18,10 @@ PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 
 
 def read_workflow() -> str:
-    """Return the raw text of the CI workflow file.
+    """返回 CI 工作流文件的原始文本。
 
-    Raises:
-        AssertionError: If the workflow file does not exist or is empty.
+    异常：
+        AssertionError: 工作流文件不存在或内容为空时。
     """
     assert WORKFLOW_PATH.is_file(), f"missing workflow file: {WORKFLOW_PATH}"
     text = WORKFLOW_PATH.read_text(encoding="utf-8")
@@ -31,13 +30,13 @@ def read_workflow() -> str:
 
 
 def extract_matrix_versions(workflow_text: str) -> list[str]:
-    """Extract the Python version matrix entries from the workflow text.
+    """从工作流文本中提取 Python 版本矩阵条目。
 
-    Args:
-        workflow_text: Raw YAML text of the workflow.
+    参数：
+        workflow_text: 工作流的原始 YAML 文本。
 
-    Returns:
-        The list of quoted version strings declared under ``python-version``.
+    返回：
+        ``python-version`` 下声明的带引号版本字符串列表。
     """
     match = re.search(r"python-version:\s*\[([^\]]+)\]", workflow_text)
     if match is None:
@@ -51,7 +50,7 @@ class TestWorkflowFile:
         assert text.startswith("name:")
 
     def test_no_tab_indentation(self) -> None:
-        """YAML must never be indented with tab characters."""
+        """YAML 绝不能用制表符缩进。"""
         text = read_workflow()
         offending = [i + 1 for i, line in enumerate(text.splitlines()) if "\t" in line]
         assert offending == [], f"tab characters found on lines: {offending}"
@@ -84,7 +83,7 @@ class TestJobs:
         assert re.search(r"--cov-fail-under=\d+", text)
 
     def test_matrix_does_not_fail_fast(self) -> None:
-        """One failing Python version must not cancel the other matrix legs."""
+        """某个 Python 版本失败时不得取消矩阵中的其他分支。"""
         text = read_workflow()
         assert "fail-fast: false" in text
 
@@ -95,7 +94,7 @@ class TestPythonVersionMatrix:
         assert versions == ["3.11", "3.12", "3.13"]
 
     def test_matrix_aligned_with_pyproject_classifiers(self) -> None:
-        """Every matrix version must be declared as a trove classifier."""
+        """矩阵中的每个版本都必须声明为 trove 分类器。"""
         versions = extract_matrix_versions(read_workflow())
         pyproject = PYPROJECT_PATH.read_text(encoding="utf-8")
         for version in versions:
@@ -113,7 +112,7 @@ class TestPythonVersionMatrix:
 
 class TestActionPinning:
     def test_all_actions_pin_a_major_version(self) -> None:
-        """Every ``uses:`` reference must pin at least a major version tag."""
+        """每处 ``uses:`` 引用至少要固定到主版本标签。"""
         text = read_workflow()
         uses = re.findall(r"uses:\s*(\S+)", text)
         assert uses, "workflow must reference at least one action"

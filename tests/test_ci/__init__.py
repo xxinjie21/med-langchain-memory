@@ -1,1 +1,1 @@
-"""CI workflow specification tests."""
+"""CI 工作流规格测试。"""

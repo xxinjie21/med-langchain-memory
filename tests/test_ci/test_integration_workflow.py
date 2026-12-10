@@ -1,55 +1,48 @@
-"""Specification tests for the optional real-middleware integration workflow.
+"""可选的真实中间件集成工作流的规格测试。
 
-These tests parse ``.github/workflows/integration.yml`` with stdlib-only tooling
-(regular expressions) and cross-check it against the project metadata:
+这些测试只用标准库工具（正则表达式）解析 ``.github/workflows/integration.yml``，
+并与项目元数据交叉核对：
 
-* the workflow must stay **opt-in** (``workflow_dispatch`` + nightly schedule)
-  and must never be merged into the mandatory ``ci.yml`` gate;
-* it must run as a **shard matrix** whose entries are exactly the shards the real
-  ``med_langchain_memory.testing.shards`` module declares, with ``fail-fast: false``
-  so one red shard does not hide the others; the matrix itself (shard names plus the
-  per-shard timeout budgets) must be rendered by that module inside a ``plan`` job
-  and consumed by the matrix job through ``fromJSON``;
-* every shard must start **only its own** containers through
-  ``docker-compose.integration.yml`` (``services:`` cannot be sharded per matrix
-  entry), and every compose service name it asks for must exist in that file;
-* the workflow must not hardcode a single service address or shard name: the
-  ``shards`` CLI emits the env vars (``--format env``), the pytest paths
-  (``--format paths``), the compose services (``--format compose``) and the
-  one-shot initializer (``--format init``), and every one of those invocations
-  must be parseable by the real argument parser;
-* the preflight guard (``med_langchain_memory.testing.preflight``) must run **before**
-  the suite, and its per-shard required list must cover the shard's services, so a
-  broken environment fails the run instead of silently skipping every case;
-* the Redis Cluster announce IP must be pinned to the compose subnet gateway
-  (Linux runners) and every container must be torn down afterwards;
-* each shard must emit its own JUnit report and upload it as an artifact; since
-  D47 the per-shard trend summary and the per-shard baseline cache are gone —
-  the ``aggregate`` job renders both the ledger comparison and the shard-level
-  trend (new failures / fixed per shard) from the **single** rolling ledger
-  baseline, so the whole nightly run keeps exactly one cached baseline;
-* the ``aggregate`` job must depend on the matrix job, run ``if: always()``, download
-  every shard report through the real ``ARTIFACT_PREFIX``, aggregate with the real CLI
-  options and publish the combined summary even when the aggregation step itself fails;
-* the ``aggregate`` job must also roll a **ledger baseline** forward (``actions/cache``
-  keyed by run id, restored before aggregation) and pass ``--baseline-dir`` /
-  ``--snapshot-dir`` so the combined summary can be diffed against the previous run;
-* since D48 the ``aggregate`` job additionally uploads a **ledger artifact**
-  (this run's shard reports plus the restored previous baseline) **before**
-  aggregating — the snapshot step overwrites ``baseline/`` with the current run,
-  so uploading afterwards would leave the dashboard comparing a run against itself;
-* the ``dashboard`` job must depend on ``aggregate``, run ``if: always()``, install
-  runtime dependencies only, start no containers, render the page with the real
-  dashboard CLI options and publish it to GitHub Pages through a version-pinned
-  action, with ``contents: write`` scoped to that job alone;
-* since D49 the ``aggregate`` job additionally posts the **same verdict** as a
-  GitHub commit status (``integration/nightly``) through the real notifier CLI,
-  with ``statuses: write`` scoped to that job alone, the token passed through the
-  environment rather than the command line, and ``continue-on-error`` so a failed
-  badge update never turns a green run red;
-* the ``integration`` marker must be registered in ``pyproject.toml``
-  (``--strict-markers`` is enabled, so an unregistered marker fails the run);
-* every ``uses:`` reference must stay pinned to a major version tag.
+* 工作流必须保持**可选**（``workflow_dispatch`` + 每夜定时），
+  绝不能并入强制性的 ``ci.yml`` 门禁；
+* 必须以**分片矩阵**运行，矩阵条目恰好是真实的
+  ``med_langchain_memory.testing.shards`` 模块声明的分片，并设置 ``fail-fast: false``，
+  避免一个分片失败掩盖其余分片；矩阵本身（分片名加上每个分片的超时预算）
+  必须由该模块在 ``plan`` 作业中渲染，再由矩阵作业通过 ``fromJSON`` 消费；
+* 每个分片只能通过 ``docker-compose.integration.yml`` 启动**自己的**容器
+  （``services:`` 无法按矩阵条目分片），且它请求的每个 compose 服务名都必须存在于该文件；
+* 工作流不得硬编码单个服务地址或分片名：``shards`` CLI 负责输出环境变量
+  （``--format env``）、pytest 路径（``--format paths``）、compose 服务
+  （``--format compose``）以及一次性初始化器（``--format init``），
+  其中每一次调用都必须能被真实的参数解析器解析；
+* 预检守卫（``med_langchain_memory.testing.preflight``）必须在测试套件**之前**运行，
+  且其按分片的必需服务清单必须覆盖该分片用到的服务，这样环境损坏时整轮直接失败，
+  而不是静默跳过所有用例；
+* Redis Cluster 的 announce IP 必须固定为 compose 子网网关（Linux runner），
+  且事后必须销毁所有容器；
+* 每个分片必须输出自己的 JUnit 报告并作为产物上传；自 D47 起，
+  按分片的趋势汇总与按分片的基线缓存已被移除——
+  ``aggregate`` 作业从**单一**滚动总账基线同时渲染总账对比与分片级趋势
+  （每个分片的新增失败 / 已修复失败），因此整轮夜间运行只保留一份缓存基线；
+* ``aggregate`` 作业必须依赖矩阵作业，以 ``if: always()`` 运行，通过真实的
+  ``ARTIFACT_PREFIX`` 下载每个分片的报告，用真实的 CLI 选项聚合，
+  并在聚合步骤本身失败时也发布合并后的汇总；
+* ``aggregate`` 作业还必须把**总账基线**向前滚动（``actions/cache`` 以运行 ID 为键，
+  在聚合前恢复），并传入 ``--baseline-dir`` / ``--snapshot-dir``，
+  以便把合并后的汇总与上一轮运行做差异对比；
+* 自 D48 起，``aggregate`` 作业在聚合**之前**还会额外上传一份**总账产物**
+  （本轮的分片报告加上恢复出来的上一轮基线）——快照步骤会用当前运行覆盖
+  ``baseline/``，若在聚合之后再上传，看板就会拿同一轮运行与自身比较；
+* ``dashboard`` 作业必须依赖 ``aggregate``，以 ``if: always()`` 运行，
+  只安装运行时依赖，不启动任何容器，用真实的 dashboard CLI 选项渲染页面，
+  并通过固定版本的 action 发布到 GitHub Pages，``contents: write`` 权限只限该作业；
+* 自 D49 起，``aggregate`` 作业还会通过真实的 notifier CLI 把**同一结论**作为
+  GitHub commit status（``integration/nightly``）发布，``statuses: write`` 权限只限该作业，
+  token 通过环境变量而非命令行传递，并设置 ``continue-on-error``，
+  确保徽章更新失败不会把一次绿色运行变成红色；
+* ``integration`` 标记必须在 ``pyproject.toml`` 中注册
+  （已启用 ``--strict-markers``，未注册的标记会让整轮失败）；
+* 每处 ``uses:`` 引用都必须固定到主版本标签。
 """
 
 from __future__ import annotations
@@ -185,10 +178,10 @@ SHARDS_INVOCATION_PATTERN = re.compile(
 
 
 def read_workflow() -> str:
-    """Return the raw text of the integration workflow file.
+    """返回集成工作流文件的原始文本。
 
-    Raises:
-        AssertionError: If the workflow file does not exist or is empty.
+    异常：
+        AssertionError: 工作流文件不存在或内容为空时。
     """
     assert WORKFLOW_PATH.is_file(), f"missing workflow file: {WORKFLOW_PATH}"
     text = WORKFLOW_PATH.read_text(encoding="utf-8")
@@ -197,26 +190,26 @@ def read_workflow() -> str:
 
 
 def rendered_workflow(shard: str = SAMPLE_SHARD) -> str:
-    """Return the workflow text with the matrix expression replaced by a literal shard."""
+    """返回把矩阵表达式替换成字面量分片后的工作流文本。"""
     return read_workflow().replace(SHARD_EXPRESSION, shard)
 
 
 def shards_invocations() -> list[str]:
-    """Return the argument strings of every ``python -m ...shards`` invocation."""
+    """返回每处 ``python -m ...shards`` 调用的参数字符串。"""
     matches = SHARDS_INVOCATION_PATTERN.findall(rendered_workflow())
     assert matches, f"{SHARDS_MODULE} is never invoked by the workflow"
     return [match.strip() for match in matches]
 
 
 def aggregate_arguments() -> list[str]:
-    """Return the CLI tokens passed to the aggregate module inside the workflow."""
+    """返回工作流中传给 aggregate 模块的 CLI 参数串。"""
     match = AGGREGATE_INVOCATION_PATTERN.search(read_workflow())
     assert match is not None, f"{AGGREGATE_MODULE} is never invoked by the workflow"
     return shlex.split(match.group("args").replace("\\\n", " "))
 
 
 def dashboard_arguments() -> list[str]:
-    """Return the CLI tokens passed to the dashboard module inside the workflow."""
+    """返回工作流中传给 dashboard 模块的 CLI 参数串。"""
     match = DASHBOARD_INVOCATION_PATTERN.search(read_workflow())
     assert match is not None, f"{DASHBOARD_MODULE} is never invoked by the workflow"
     raw = match.group("args").replace("\\\n", " ")
@@ -225,7 +218,7 @@ def dashboard_arguments() -> list[str]:
 
 
 def notifier_arguments() -> list[str]:
-    """Return the CLI tokens passed to the notifier module inside the workflow."""
+    """返回工作流中传给 notifier 模块的 CLI 参数串。"""
     match = NOTIFIER_INVOCATION_PATTERN.search(read_workflow())
     assert match is not None, f"{NOTIFIER_MODULE} is never invoked by the workflow"
     raw = match.group("args").replace("\\\n", " ")
@@ -233,7 +226,7 @@ def notifier_arguments() -> list[str]:
 
 
 def step_body(name: str) -> str:
-    """Return the YAML body of a workflow step (truncated at the next step)."""
+    """返回工作流某个 step 的 YAML 主体（截断到下一个 step）。"""
     match = re.search(
         rf"- name: {re.escape(name)}\n(?P<body>.*?)(?=\n\s*- name:|\Z)",
         read_workflow(),
@@ -244,7 +237,7 @@ def step_body(name: str) -> str:
 
 
 def aggregate_job_body() -> str:
-    """Return the YAML body of the ``aggregate`` job (truncated at the next job)."""
+    """返回 ``aggregate`` 作业的 YAML 主体（截断到下一个作业）。"""
     match = re.search(
         r"^ {2}aggregate:\n(?P<body>.*?)(?=\n {2}\S|\Z)", read_workflow(), re.MULTILINE | re.DOTALL
     )
@@ -253,7 +246,7 @@ def aggregate_job_body() -> str:
 
 
 def job_body(job: str) -> str:
-    """Return the YAML body of a top-level job (truncated at the next job)."""
+    """返回顶层作业的 YAML 主体（截断到下一个作业）。"""
     match = re.search(
         rf"^ {{2}}{re.escape(job)}:\n(?P<body>.*?)(?=\n {{2}}\S|\Z)",
         read_workflow(),
