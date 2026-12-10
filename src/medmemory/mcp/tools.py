@@ -1,0 +1,150 @@
+"""MCP 工具层：把记忆操作暴露成与协议无关的纯方法。
+
+协议（stdio / HTTP）由 :mod:`medmemory.mcp.server` 负责；本模块不依赖 MCP SDK，
+因此可以用内存存储完整单测。
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from medmemory.domain.message import MedMessage, MessageRole
+from medmemory.stores.base import MedChatMessageHistory
+
+#: 会话存储工厂：session_id -> 共享同一底层存储的会话句柄。
+HistoryFactory = Callable[[str], MedChatMessageHistory]
+
+
+class MemoryTools:
+    """记忆工具集合：每次调用通过工厂拿一个会话存储。
+
+    参数:
+        history_factory: 会话存储工厂。
+
+    异常:
+        ValueError: 工厂为 ``None`` 时。
+    """
+
+    def __init__(self, history_factory: HistoryFactory) -> None:
+        if history_factory is None:
+            raise ValueError("history_factory must not be None")
+        self._history_factory = history_factory
+
+    def _history(self, session_id: str) -> MedChatMessageHistory:
+        """解析会话存储并校验命名空间。
+
+        参数:
+            session_id: 会话 ID。
+
+        返回:
+            会话存储句柄。
+
+        异常:
+            ValueError: 会话 ID 为空时。
+        """
+        if session_id is None or not session_id.strip():
+            raise ValueError("session_id must not be blank")
+        return self._history_factory(session_id.strip())
+
+    def remember(self, session_id: str, content: str, role: str = "patient") -> dict[str, object]:
+        """写入一条消息。
+
+        参数:
+            session_id: 会话 ID。
+            content: 消息正文。
+            role: ``patient`` / ``doctor`` / ``assistant`` / ``system``。
+
+        返回:
+            写入结果（``session_id``、``message_id``、``role``）。
+
+        异常:
+            ValueError: 正文为空或角色非法时。
+        """
+        if content is None or not content.strip():
+            raise ValueError("content must not be blank")
+        history = self._history(session_id)
+        try:
+            message_role = MessageRole(role)
+        except ValueError as exc:
+            raise ValueError(f"unknown role: {role!r}") from exc
+        message = MedMessage(
+            session_id=history.session_id,
+            tenant_id=history.tenant_id,
+            dept_id=history.dept_id,
+            patient_id=history.patient_id,
+            role=message_role,
+            content=content,
+        )
+        history.add_med_messages([message])
+        return {
+            "stored": True,
+            "session_id": history.session_id,
+            "message_id": message.message_id,
+            "role": message_role.value,
+        }
+
+    def recall(self, session_id: str, limit: int = 10) -> list[dict[str, object]]:
+        """读取最近消息。
+
+        参数:
+            session_id: 会话 ID。
+            limit: 最多返回条数。
+
+        返回:
+            消息列表（``message_id`` / ``role`` / ``content`` / ``created_at``）。
+
+        异常:
+            ValueError: 会话 ID 为空或 ``limit`` 非正时。
+        """
+        history = self._history(session_id)
+        return [
+            {
+                "message_id": message.message_id,
+                "role": message.role.value,
+                "content": message.content,
+                "created_at": message.created_at,
+            }
+            for message in history.get_med_messages(limit)
+        ]
+
+    def forget(self, session_id: str) -> dict[str, object]:
+        """清空会话消息。
+
+        参数:
+            session_id: 会话 ID。
+
+        返回:
+            清理结果。
+
+        异常:
+            ValueError: 会话 ID 为空时。
+        """
+        history = self._history(session_id)
+        history.clear()
+        return {"cleared": True, "session_id": history.session_id}
+
+    def consolidate(self, session_id: str) -> dict[str, object]:
+        """生成结构化摘要（不调用 LLM）。
+
+        参数:
+            session_id: 会话 ID。
+
+        返回:
+            条数、角色分布、总字符数、首末消息 id。
+
+        异常:
+            ValueError: 会话 ID 为空时。
+        """
+        history = self._history(session_id)
+        messages = history.get_med_messages()
+        roles: dict[str, int] = {}
+        for message in messages:
+            roles[message.role.value] = roles.get(message.role.value, 0) + 1
+        return {
+            "session_id": history.session_id,
+            "message_count": len(messages),
+            "roles": roles,
+            "total_chars": sum(len(message.content) for message in messages),
+            "first_message_id": messages[0].message_id if messages else None,
+            "last_message_id": messages[-1].message_id if messages else None,
+        }

@@ -1,0 +1,91 @@
+"""MCP server：把 :class:`~medmemory.mcp.tools.MemoryTools` 暴露成 MCP 工具（stdio）。
+
+需要可选依赖：``pip install "medmemory[mcp]"``。
+
+注意：本模块**不能**写 ``from __future__ import annotations`` —— FastMCP 在注册工具时
+直接对注解做 ``issubclass``，字符串注解会抛 ``TypeError``。
+"""
+
+import os
+from collections.abc import Callable
+
+from mcp.server.fastmcp import FastMCP
+
+from medmemory.mcp.tools import MemoryTools
+from medmemory.stores.base import MedChatMessageHistory
+from medmemory.stores.factory import StoreFactory
+
+
+def build_server(history_factory: Callable[[str], MedChatMessageHistory]) -> FastMCP:
+    """装配 MCP server。
+
+    参数:
+        history_factory: 会话存储工厂。
+
+    返回:
+        已注册 remember / recall / forget / consolidate 四个工具的实例。
+    """
+    server = FastMCP("medmemory")
+    tools = MemoryTools(history_factory)
+
+    @server.tool()
+    def remember(session_id: str, content: str, role: str = "patient") -> dict[str, object]:
+        """写入一条医疗消息。"""
+        return tools.remember(session_id, content, role)
+
+    @server.tool()
+    def recall(session_id: str, limit: int = 10) -> list[dict[str, object]]:
+        """读取会话最近的消息。"""
+        return tools.recall(session_id, limit)
+
+    @server.tool()
+    def forget(session_id: str) -> dict[str, object]:
+        """清空会话消息。"""
+        return tools.forget(session_id)
+
+    @server.tool()
+    def consolidate(session_id: str) -> dict[str, object]:
+        """生成会话的结构化摘要。"""
+        return tools.consolidate(session_id)
+
+    return server
+
+
+def factory_from_env() -> Callable[[str], MedChatMessageHistory]:
+    """按环境变量装配存储工厂。
+
+    环境变量:
+        MEDMEMORY_BACKEND: 后端名（默认 ``memory``）。
+        MEDMEMORY_TENANT_ID / MEDMEMORY_DEPT_ID / MEDMEMORY_PATIENT_ID: 命名空间。
+
+    返回:
+        会话存储工厂；同一 session 复用同一实例（memory 后端的数据就在实例里）。
+    """
+    backend = os.getenv("MEDMEMORY_BACKEND", "memory")
+    tenant_id = os.getenv("MEDMEMORY_TENANT_ID", "default")
+    dept_id = os.getenv("MEDMEMORY_DEPT_ID", "default")
+    patient_id = os.getenv("MEDMEMORY_PATIENT_ID", "default")
+    stores: dict[str, MedChatMessageHistory] = {}
+
+    def factory(session_id: str) -> MedChatMessageHistory:
+        return stores.setdefault(
+            session_id,
+            StoreFactory.create(
+                backend,
+                session_id=session_id,
+                tenant_id=tenant_id,
+                dept_id=dept_id,
+                patient_id=patient_id,
+            ),
+        )
+
+    return factory
+
+
+def main() -> None:
+    """stdio 入口。"""
+    build_server(factory_from_env()).run()
+
+
+if __name__ == "__main__":
+    main()
