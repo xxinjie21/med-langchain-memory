@@ -1,4 +1,4 @@
-"""``med_langchain_memory.testing.commitlint`` 的离线单测（D51 提交信息守门）。
+"""``medmemory.testing.commitlint`` 的离线单测（D51 提交信息守门）。
 
 全部用例只依赖标准库与合成文本：git 调用通过 monkeypatch 替换 ``subprocess.run``
 覆盖，**不需要网络或真实 git 仓库**，因此这些用例在默认 ``pytest`` 下就会执行
@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from med_langchain_memory.testing import commitlint
-from med_langchain_memory.testing.commitlint import (
+from medmemory.testing import commitlint
+from medmemory.testing.commitlint import (
     ALLOWED_SCOPES,
     ALLOWED_TYPES,
     EXIT_OK,
@@ -36,7 +36,7 @@ from med_langchain_memory.testing.commitlint import (
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 #: 被守门的模块路径（``python -m`` 入口）。
-COMMITLINT_MODULE = "med_langchain_memory.testing.commitlint"
+COMMITLINT_MODULE = "medmemory.testing.commitlint"
 
 #: 恰好 72 字符的合规主题行（边界：等于上限时通过）。
 SUBJECT_AT_LIMIT = "feat: " + "x" * (MAX_SUBJECT_LENGTH - len("feat: "))

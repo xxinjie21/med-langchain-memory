@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 from google.protobuf.message import DecodeError
 
-from med_langchain_memory.domain.message import MessageRole
-from med_langchain_memory.domain.session import SessionStatus
-from med_langchain_memory.serde import med_session_pb2 as pb
+from medmemory.domain.message import MessageRole
+from medmemory.domain.session import SessionStatus
+from medmemory.serde import med_session_pb2 as pb
 
 
 def _sample_message() -> pb.MedMessage:

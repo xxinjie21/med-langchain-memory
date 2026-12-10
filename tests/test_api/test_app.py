@@ -13,19 +13,19 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from med_langchain_memory.api import (
+from medmemory.api import (
     DEFAULT_REQUEST_ID_HEADER,
     configure_logging,
     create_app,
 )
-from med_langchain_memory.config import PACKAGE_LOGGER_NAME, MedMemorySettings
+from medmemory.config import PACKAGE_LOGGER_NAME, MedMemorySettings
 
 
 def test_create_app_uses_default_settings() -> None:
     """无参构造时使用默认配置，并挂载健康检查路由。"""
     app = create_app()
     assert isinstance(app, FastAPI)
-    assert app.title == "med-langchain-memory"
+    assert app.title == "medmemory"
     client = TestClient(app)
     assert client.get("/health").status_code == 200
     assert client.get("/health/ready").status_code == 200

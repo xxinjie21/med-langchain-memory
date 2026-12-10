@@ -1,4 +1,4 @@
-"""``med_langchain_memory.testing.preflight`` 单元测试。
+"""``medmemory.testing.preflight`` 单元测试。
 
 守卫本身只依赖标准库，因此**不需要任何中间件**：正向用例在回环地址上临时监听
 一个端口并把它伪装成 Redis 地址，异常用例用刚释放的空闲端口，
@@ -21,19 +21,19 @@ from pathlib import Path
 
 import pytest
 
-from med_langchain_memory.testing import ENV_PREFIX, ENV_REQUIRED, PreflightReport
-from med_langchain_memory.testing.preflight import (
+from medmemory.testing import ENV_PREFIX, ENV_REQUIRED, PreflightReport
+from medmemory.testing.preflight import (
     build_parser,
     main,
     parse_required,
     preflight,
 )
-from med_langchain_memory.testing.services import IntegrationService, ServiceStatus
+from medmemory.testing.services import IntegrationService, ServiceStatus
 
 HOST = "127.0.0.1"
 
 #: 守卫的模块入口（``python -m`` 调用形态）。
-PREFLIGHT_MODULE = "med_langchain_memory.testing.preflight"
+PREFLIGHT_MODULE = "medmemory.testing.preflight"
 
 
 @contextmanager

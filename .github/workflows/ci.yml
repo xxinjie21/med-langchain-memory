@@ -54,7 +54,7 @@ jobs:
         run: pip install -e . --no-deps
 
       - name: Lint pull request commit messages
-        run: python -m med_langchain_memory.testing.commitlint "origin/${{ github.base_ref }}..HEAD"
+        run: python -m medmemory.testing.commitlint "origin/${{ github.base_ref }}..HEAD"
 
   test:
     name: Test (Python ${{ matrix.python-version }})
@@ -76,7 +76,7 @@ jobs:
         run: pip install -e ".[dev]"
 
       - name: Run pytest with coverage
-        run: pytest --cov=med_langchain_memory --cov-report=term-missing --cov-report=xml --cov-fail-under=85
+        run: pytest --cov=medmemory --cov-report=term-missing --cov-report=xml --cov-fail-under=85
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v4

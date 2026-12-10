@@ -5,7 +5,7 @@
 #   MED_MEMORY_IT=1 pytest -m integration
 #   docker compose -f docker-compose.integration.yml down -v
 #
-# 四个服务的地址与 src/med_langchain_memory/testing/services.py 的内置默认值一一对应：
+# 四个服务的地址与 src/medmemory/testing/services.py 的内置默认值一一对应：
 #   redis://localhost:16379/15
 #   mysql+pymysql://root:med@localhost:13306/med_memory
 #   http://localhost:19200
@@ -28,7 +28,7 @@
 #       PowerShell:  $env:MED_MEMORY_IT_CLUSTER_IP = "<本机局域网 IP>"
 #       bash:        export MED_MEMORY_IT_CLUSTER_IP=<本机局域网 IP>
 #     可用 `python -c "import socket;s=socket.socket(2,2);s.connect(('192.0.2.1',9));print(s.getsockname()[0])"`
-#     或 med_langchain_memory.testing.detect_host_address() 探测。
+#     或 medmemory.testing.detect_host_address() 探测。
 #
 # 每个节点映射两个端口：客户端端口（1700x）与集群总线端口（2700x）。
 # 集群由 redis-cluster-init 一次性初始化（3 主 3 从，16384 槽全覆盖）。

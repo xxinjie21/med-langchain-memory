@@ -31,7 +31,7 @@ def main() -> int:
 
     sys.path.insert(0, str(SRC_DIR))
     try:
-        from med_langchain_memory.stores.mysql_schema import BASELINE_REVISION, render_ddl
+        from medmemory.stores.mysql_schema import BASELINE_REVISION, render_ddl
     except ImportError as exc:
         print(f"error: SQLAlchemy is required: {exc}", file=sys.stderr)
         return 1

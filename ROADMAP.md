@@ -1,7 +1,7 @@
-# med-langchain-memory 开发路线图
+# medmemory 开发路线图
 
 > 医疗专属 LangChain 分布式会话存储中间件（Python / LCEL）
-> 仓库路径：`D:\javaproject\med-langchain-memory` ｜ 独立仓库，独立推送 GitHub
+> 仓库路径：`D:\javaproject\medmemory` ｜ 独立仓库，独立推送 GitHub
 
 ---
 
@@ -25,7 +25,7 @@
 ## 二、完整分层目录结构
 
 ```
-med-langchain-memory/
+medmemory/
 ├── pyproject.toml                  # 打包与依赖（hatchling / PEP621）
 ├── README.md
 ├── ROADMAP.md                      # 本文件
@@ -38,7 +38,7 @@ med-langchain-memory/
 ├── protos/
 │   └── med_session.proto           # 统一序列化协议（跨语言规范源）
 ├── docker-compose.integration.yml  # 集成测试本地编排：Redis/MySQL/ES + Redis Cluster 三主三从
-├── src/med_langchain_memory/
+├── src/medmemory/
 │   ├── __init__.py
 │   ├── config.py                   # 全局配置（pydantic-settings）
 │   ├── exceptions.py               # 统一异常体系
@@ -239,7 +239,7 @@ med-langchain-memory/
 # 1. 检查变更
 git status
 # 2. 按模块分批提交（示例：某迭代同时改了 stores 与 tests）
-git add src/med_langchain_memory/stores/ && git commit -m "feat(stores): implement redis store with pipelined writes"
+git add src/medmemory/stores/ && git commit -m "feat(stores): implement redis store with pipelined writes"
 git add tests/test_stores/            && git commit -m "test(stores): add redis store unit tests with fakeredis"
 git add .github/ pyproject.toml       && git commit -m "chore: update dependencies for redis store"   # 如有
 # 3. 推送

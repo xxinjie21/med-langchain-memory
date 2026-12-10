@@ -24,12 +24,12 @@ import pytest
 from langchain_core.runnables import RunnableLambda
 from pydantic import ValidationError as PydanticValidationError
 
-from med_langchain_memory.exceptions import (
+from medmemory.exceptions import (
     LockAcquisitionError,
     LockError,
     ValidationError,
 )
-from med_langchain_memory.runnable import (
+from medmemory.runnable import (
     DEFAULT_ACQUIRE_TIMEOUT_MS,
     DEFAULT_LOCK_TTL_MS,
     DEFAULT_RETRY_INTERVAL_MS,
@@ -42,7 +42,7 @@ from med_langchain_memory.runnable import (
     SessionLock,
     SessionLockManager,
 )
-from med_langchain_memory.runnable import lock as lock_module
+from medmemory.runnable import lock as lock_module
 
 # --------------------------------------------------------------------- #
 # 测试替身与夹具
@@ -748,7 +748,7 @@ class TestMedRunnableLockIntegration:
         assert manager.held == [("h-def", "general", "s-1")]
 
     def test_invoke_uses_tenant_context_fallback(self) -> None:
-        from med_langchain_memory.runnable import TenantContext
+        from medmemory.runnable import TenantContext
 
         manager = RecordingManager()
         runnable = _build_runnable(

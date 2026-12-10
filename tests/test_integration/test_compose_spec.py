@@ -1,7 +1,7 @@
 """``docker-compose.integration.yml`` 的规范测试（纯标准库正则解析）。
 
 编排文件是集成测试的「唯一环境来源」，一旦与
-:data:`med_langchain_memory.testing.services.DEFAULT_SERVICES` 的默认地址脱节，
+:data:`medmemory.testing.services.DEFAULT_SERVICES` 的默认地址脱节，
 用例就会在起好容器后仍然被跳过。因此这里把「编排里写的」与「代码里默认的」做机器校验：
 
 * 三个核心服务与 Redis Cluster 的 6 个节点 + 1 个初始化容器都必须显式声明；
@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from med_langchain_memory.testing import (
+from medmemory.testing import (
     CLUSTER_ANNOUNCE_ENV,
     DEFAULT_SERVICES,
     REDIS_CLUSTER_NODE_PORTS,

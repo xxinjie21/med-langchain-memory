@@ -24,9 +24,9 @@ from typing import Any
 import pytest
 from behavior import MedHistoryBehaviorSuite
 
-from med_langchain_memory.domain import MedMessage, MessageRole
-from med_langchain_memory.stores import MedChatMessageHistory
-from med_langchain_memory.stores.es_store import (
+from medmemory.domain import MedMessage, MessageRole
+from medmemory.stores import MedChatMessageHistory
+from medmemory.stores.es_store import (
     ARCHIVE_TEMPLATE_NAME,
     EsArchiveMedHistory,
     monthly_index,

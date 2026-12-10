@@ -18,13 +18,13 @@ from langchain_core.messages import BaseMessage, HumanMessage
 from langchain_core.runnables import RunnableLambda
 from pydantic import ValidationError as PydanticValidationError
 
-from med_langchain_memory.domain.message import MedMessage, MessageRole
-from med_langchain_memory.exceptions import (
+from medmemory.domain.message import MedMessage, MessageRole
+from medmemory.exceptions import (
     FallbackExhaustedError,
     StorageError,
     ValidationError,
 )
-from med_langchain_memory.runnable import (
+from medmemory.runnable import (
     DEFAULT_FAILURE_THRESHOLD,
     DEFAULT_HALF_OPEN_MAX_CALLS,
     DEFAULT_RECOVERY_TIMEOUT_MS,
@@ -39,7 +39,7 @@ from med_langchain_memory.runnable import (
     FallbackReport,
     MedRunnableWithMessageHistory,
 )
-from med_langchain_memory.stores import MedChatMessageHistory
+from medmemory.stores import MedChatMessageHistory
 
 # --------------------------------------------------------------------- #
 # 测试替身与夹具

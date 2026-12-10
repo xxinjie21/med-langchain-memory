@@ -10,9 +10,9 @@ from __future__ import annotations
 import pydantic
 import pytest
 
-from med_langchain_memory.domain import MedMessage, MessageRole
-from med_langchain_memory.exceptions import ValidationError
-from med_langchain_memory.privacy import (
+from medmemory.domain import MedMessage, MessageRole
+from medmemory.exceptions import ValidationError
+from medmemory.privacy import (
     BUILTIN_RULES,
     BUILTIN_RULES_BY_NAME,
     DEFAULT_MASKED_FIELDS,

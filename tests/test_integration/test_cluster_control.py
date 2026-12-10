@@ -1,4 +1,4 @@
-"""``med_langchain_memory.testing.cluster`` 单元测试（离线，不需要 Docker / Redis）。
+"""``medmemory.testing.cluster`` 单元测试（离线，不需要 Docker / Redis）。
 
 被测模块是故障转移演练的「拓扑解析 + 目标选择 + 容器控制 + 轮询」四件套，
 全部为纯函数或可注入依赖的类，因此这里用**合成拓扑文本 + 假执行器 + 假时钟**
@@ -19,8 +19,8 @@ from collections.abc import Sequence
 
 import pytest
 
-from med_langchain_memory.exceptions import StorageError, ValidationError
-from med_langchain_memory.testing import (
+from medmemory.exceptions import StorageError, ValidationError
+from medmemory.testing import (
     COMPOSE_PROJECT_NAME,
     REDIS_CLUSTER_NODE_PORTS,
     ClusterNodeState,
@@ -401,7 +401,7 @@ class TestRunDocker:
             recorded["kwargs"] = kwargs
             return subprocess.CompletedProcess(command, 0, stdout="c1\n", stderr="")
 
-        monkeypatch.setattr("med_langchain_memory.testing.cluster.subprocess.run", fake_run)
+        monkeypatch.setattr("medmemory.testing.cluster.subprocess.run", fake_run)
         assert run_docker(["stop", "c1"]) == "c1\n"
         assert recorded["command"] == ["docker", "stop", "c1"]
         assert recorded["kwargs"] == {
@@ -414,7 +414,7 @@ class TestRunDocker:
     def test_raises_on_non_zero_exit(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """异常：退出码非 0 时抛 ``StorageError``，消息里带 stderr 明细。"""
         monkeypatch.setattr(
-            "med_langchain_memory.testing.cluster.subprocess.run",
+            "medmemory.testing.cluster.subprocess.run",
             lambda command, **kwargs: subprocess.CompletedProcess(
                 command, 1, stdout="", stderr="No such container"
             ),
@@ -427,7 +427,7 @@ class TestRunDocker:
     ) -> None:
         """边界：stderr 为空时用 stdout 作为明细，避免错误信息为空。"""
         monkeypatch.setattr(
-            "med_langchain_memory.testing.cluster.subprocess.run",
+            "medmemory.testing.cluster.subprocess.run",
             lambda command, **kwargs: subprocess.CompletedProcess(
                 command, 125, stdout="daemon not running", stderr=""
             ),
@@ -441,7 +441,7 @@ class TestRunDocker:
         def missing_docker(command: list[str], **kwargs: object) -> None:
             raise FileNotFoundError("docker")
 
-        monkeypatch.setattr("med_langchain_memory.testing.cluster.subprocess.run", missing_docker)
+        monkeypatch.setattr("medmemory.testing.cluster.subprocess.run", missing_docker)
         with pytest.raises(StorageError, match="failed to run docker stop c1"):
             run_docker(["stop", "c1"])
 
@@ -451,7 +451,7 @@ class TestRunDocker:
         def slow_docker(command: list[str], **kwargs: object) -> None:
             raise subprocess.TimeoutExpired(command, timeout=1.0)
 
-        monkeypatch.setattr("med_langchain_memory.testing.cluster.subprocess.run", slow_docker)
+        monkeypatch.setattr("medmemory.testing.cluster.subprocess.run", slow_docker)
         with pytest.raises(StorageError, match="failed to run docker start c2"):
             run_docker(["start", "c2"])
 
@@ -489,6 +489,6 @@ class TestDockerContainerController:
             recorded.append(command)
             return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
 
-        monkeypatch.setattr("med_langchain_memory.testing.cluster.subprocess.run", fake_run)
+        monkeypatch.setattr("medmemory.testing.cluster.subprocess.run", fake_run)
         DockerContainerController().stop(cluster_container_name(2))
         assert recorded == [["docker", "stop", cluster_container_name(2)]]

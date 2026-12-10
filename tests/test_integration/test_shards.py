@@ -1,4 +1,4 @@
-"""``med_langchain_memory.testing.shards`` 单元测试。
+"""``medmemory.testing.shards`` 单元测试。
 
 分片表只依赖标准库，因此**不需要任何中间件**、也不需要 Docker：
 正向用例直接校验分片表自身的不变量（用例路径存在、服务名合法、
@@ -21,8 +21,8 @@ from pathlib import Path
 
 import pytest
 
-from med_langchain_memory.exceptions import ValidationError
-from med_langchain_memory.testing import (
+from medmemory.exceptions import ValidationError
+from medmemory.testing import (
     ALL_SHARDS,
     CLUSTER_INITIALIZER,
     DEFAULT_TIMEOUT_MINUTES,
@@ -47,12 +47,12 @@ from med_langchain_memory.testing import (
     select_shards,
     shard_names,
 )
-from med_langchain_memory.testing.shards import build_parser, main
+from medmemory.testing.shards import build_parser, main
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 #: 分片的模块入口（``python -m`` 调用形态）。
-SHARDS_MODULE = "med_langchain_memory.testing.shards"
+SHARDS_MODULE = "medmemory.testing.shards"
 
 #: 期望的分片集合（与工作流矩阵一致，改这里就等于改契约）。
 EXPECTED_SHARD_NAMES = (

@@ -1,6 +1,6 @@
 // med_session.proto
 //
-// Cross-language serialization schema for med-langchain-memory.
+// Cross-language serialization schema for medmemory.
 // This file is the single source of truth for every downstream service
 // (any language) that reads or writes medical chat sessions.
 //
@@ -17,7 +17,7 @@ package med.session.v1;
 
 option java_package = "com.medlangchain.memory.proto.v1";
 option java_multiple_files = true;
-option go_package = "github.com/xxinjie21/med-langchain-memory/gen/go/medsessionv1";
+option go_package = "github.com/xxinjie21/medmemory/gen/go/medsessionv1";
 
 // Role of the message sender. Values are aligned with the Python
 // domain enum MessageRole (patient / doctor / assistant / system).

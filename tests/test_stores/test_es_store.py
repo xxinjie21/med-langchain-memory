@@ -22,10 +22,10 @@ from elasticsearch import ConnectionError as EsConnectionError
 from elasticsearch import Elasticsearch
 from fake_es import FakeElasticsearch
 
-from med_langchain_memory.domain import MedMessage, MessageRole, SessionStatus
-from med_langchain_memory.exceptions import StorageError, ValidationError
-from med_langchain_memory.stores import InMemoryMedHistory, StoreConfig, StoreFactory
-from med_langchain_memory.stores.es_store import (
+from medmemory.domain import MedMessage, MessageRole, SessionStatus
+from medmemory.exceptions import StorageError, ValidationError
+from medmemory.stores import InMemoryMedHistory, StoreConfig, StoreFactory
+from medmemory.stores.es_store import (
     ARCHIVE_INDEX_PREFIX,
     ARCHIVE_TEMPLATE_NAME,
     MAX_SEARCH_SIZE,
@@ -122,7 +122,7 @@ class TestIndexPlanning:
 
         assert template["index_patterns"] == ["med-chat-archive-*"]
         assert template["priority"] == 200
-        assert template["meta"]["owner"] == "med-langchain-memory"
+        assert template["meta"]["owner"] == "medmemory"
 
     def test_template_mappings_disable_text_analysis(self) -> None:
         properties = build_index_template()["template"]["mappings"]["properties"]

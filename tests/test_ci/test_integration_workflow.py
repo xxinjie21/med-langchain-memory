@@ -6,7 +6,7 @@
 * 工作流必须保持**可选**（``workflow_dispatch`` + 每夜定时），
   绝不能并入强制性的 ``ci.yml`` 门禁；
 * 必须以**分片矩阵**运行，矩阵条目恰好是真实的
-  ``med_langchain_memory.testing.shards`` 模块声明的分片，并设置 ``fail-fast: false``，
+  ``medmemory.testing.shards`` 模块声明的分片，并设置 ``fail-fast: false``，
   避免一个分片失败掩盖其余分片；矩阵本身（分片名加上每个分片的超时预算）
   必须由该模块在 ``plan`` 作业中渲染，再由矩阵作业通过 ``fromJSON`` 消费；
 * 每个分片只能通过 ``docker-compose.integration.yml`` 启动**自己的**容器
@@ -15,7 +15,7 @@
   （``--format env``）、pytest 路径（``--format paths``）、compose 服务
   （``--format compose``）以及一次性初始化器（``--format init``），
   其中每一次调用都必须能被真实的参数解析器解析；
-* 预检守卫（``med_langchain_memory.testing.preflight``）必须在测试套件**之前**运行，
+* 预检守卫（``medmemory.testing.preflight``）必须在测试套件**之前**运行，
   且其按分片的必需服务清单必须覆盖该分片用到的服务，这样环境损坏时整轮直接失败，
   而不是静默跳过所有用例；
 * Redis Cluster 的 announce IP 必须固定为 compose 子网网关（Linux runner），
@@ -56,7 +56,7 @@ from pathlib import Path
 
 import pytest
 
-from med_langchain_memory.testing import (
+from medmemory.testing import (
     CLUSTER_INITIALIZER,
     DEFAULT_SERVICES,
     ENV_PREFIX,
@@ -72,30 +72,30 @@ from med_langchain_memory.testing import (
     select_shards,
     shard_names,
 )
-from med_langchain_memory.testing.aggregate import (
+from medmemory.testing.aggregate import (
     AGGREGATE_SUMMARY_NAME,
     ARTIFACT_PREFIX,
     BASELINE_LEDGER_DIR,
     LEDGER_ARTIFACT_NAME,
     collect_shard_reports,
 )
-from med_langchain_memory.testing.aggregate import (
+from medmemory.testing.aggregate import (
     build_parser as build_aggregate_parser,
 )
-from med_langchain_memory.testing.dashboard import (
+from medmemory.testing.dashboard import (
     DASHBOARD_INDEX_NAME,
     DEFAULT_SITE_DIR,
 )
-from med_langchain_memory.testing.dashboard import (
+from medmemory.testing.dashboard import (
     build_parser as build_dashboard_parser,
 )
-from med_langchain_memory.testing.notifier import STATUS_CONTEXT
-from med_langchain_memory.testing.notifier import (
+from medmemory.testing.notifier import STATUS_CONTEXT
+from medmemory.testing.notifier import (
     build_parser as build_notifier_parser,
 )
-from med_langchain_memory.testing.preflight import build_parser as build_preflight_parser
-from med_langchain_memory.testing.shards import build_parser as build_shards_parser
-from med_langchain_memory.testing.trend import JUNIT_REPORT_NAME
+from medmemory.testing.preflight import build_parser as build_preflight_parser
+from medmemory.testing.shards import build_parser as build_shards_parser
+from medmemory.testing.trend import JUNIT_REPORT_NAME
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_PATH = PROJECT_ROOT / ".github" / "workflows" / "integration.yml"
@@ -112,22 +112,22 @@ USES_PATTERN = re.compile(r"^\s*uses:\s*(\S+)", re.MULTILINE)
 PINNED_ACTION_PATTERN = re.compile(r"[\w.-]+/[\w.-]+@v\d+$")
 
 #: 分片趋势渲染模块（D47 起工作流不再调用它；本地单报告场景仍可用）。
-TREND_MODULE = "med_langchain_memory.testing.trend"
+TREND_MODULE = "medmemory.testing.trend"
 
 #: 前置守卫的模块入口（与 ``testing/preflight.py`` 的 CLI 对齐）。
-PREFLIGHT_MODULE = "med_langchain_memory.testing.preflight"
+PREFLIGHT_MODULE = "medmemory.testing.preflight"
 
 #: 分片解析的模块入口（与 ``testing/shards.py`` 的 CLI 对齐）。
-SHARDS_MODULE = "med_langchain_memory.testing.shards"
+SHARDS_MODULE = "medmemory.testing.shards"
 
 #: 分片结果聚合的模块入口（与 ``testing/aggregate.py`` 的 CLI 对齐）。
-AGGREGATE_MODULE = "med_langchain_memory.testing.aggregate"
+AGGREGATE_MODULE = "medmemory.testing.aggregate"
 
 #: 夜间看板渲染的模块入口（与 ``testing/dashboard.py`` 的 CLI 对齐）。
-DASHBOARD_MODULE = "med_langchain_memory.testing.dashboard"
+DASHBOARD_MODULE = "medmemory.testing.dashboard"
 
 #: 状态发布（D49）的模块入口（与 ``testing/notifier.py`` 的 CLI 对齐）。
-NOTIFIER_MODULE = "med_langchain_memory.testing.notifier"
+NOTIFIER_MODULE = "medmemory.testing.notifier"
 
 #: 发布 commit status 的步骤名（工作流里这一步的名字）。
 NOTIFIER_STEP_NAME = "Post nightly integration status"

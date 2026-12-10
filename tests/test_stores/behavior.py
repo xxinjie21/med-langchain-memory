@@ -23,14 +23,14 @@ from typing import Any, ClassVar
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from med_langchain_memory.domain import MedMessage, MessageRole, SessionStatus
-from med_langchain_memory.exceptions import (
+from medmemory.domain import MedMessage, MessageRole, SessionStatus
+from medmemory.exceptions import (
     StateTransitionError,
     StorageError,
     TenantIsolationError,
     ValidationError,
 )
-from med_langchain_memory.stores import MED_ROLE_KEY, MedChatMessageHistory, StoreFactory
+from medmemory.stores import MED_ROLE_KEY, MedChatMessageHistory, StoreFactory
 
 
 class MedHistoryBehaviorSuite:

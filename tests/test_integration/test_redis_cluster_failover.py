@@ -29,12 +29,12 @@ from typing import Any
 
 import pytest
 
-from med_langchain_memory.domain import MedMessage, MessageRole
-from med_langchain_memory.stores.redis_cluster_store import (
+from medmemory.domain import MedMessage, MessageRole
+from medmemory.stores.redis_cluster_store import (
     RedisClusterMedHistory,
     build_cluster_client,
 )
-from med_langchain_memory.testing import (
+from medmemory.testing import (
     FAILOVER_WAIT_SECONDS,
     RECOVERY_WAIT_SECONDS,
     REDIS_CLUSTER_NODE_PORTS,

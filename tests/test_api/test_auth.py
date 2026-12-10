@@ -23,7 +23,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError as PydanticValidationError
 from starlette.requests import Request
 
-from med_langchain_memory.api import (
+from medmemory.api import (
     DEFAULT_API_KEY_HEADER,
     WILDCARD_DEPT,
     ApiKeyAuthenticator,
@@ -36,14 +36,14 @@ from med_langchain_memory.api import (
     hash_api_key,
     resolve_session_scope,
 )
-from med_langchain_memory.config import MedMemorySettings
-from med_langchain_memory.exceptions import (
+from medmemory.config import MedMemorySettings
+from medmemory.exceptions import (
     AuthenticationError,
     AuthorizationError,
     IntegrityError,
     ValidationError,
 )
-from med_langchain_memory.stores.session_repository import SessionScope
+from medmemory.stores.session_repository import SessionScope
 
 #: 测试用明文密钥 / 标识 / 命名空间。
 RAW_KEY = "k-1-secret"

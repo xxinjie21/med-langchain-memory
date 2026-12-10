@@ -32,7 +32,7 @@ jobs:
         run: pip install -e ".[dev]"
 
       - name: Check tag against package version
-        run: python -m med_langchain_memory.release --tag "${{ github.ref_name }}"
+        run: python -m medmemory.release --tag "${{ github.ref_name }}"
 
       - name: Run test suite
         run: pytest
@@ -42,7 +42,7 @@ jobs:
 
       - name: Verify distribution artifacts
         run: >-
-          python -m med_langchain_memory.release
+          python -m medmemory.release
           --dist dist
           --expected-version "${{ github.ref_name }}"
 
@@ -83,7 +83,7 @@ jobs:
           else
             rev_range="HEAD"
           fi
-          python -m med_langchain_memory.changelog --tag "${GITHUB_REF_NAME}" --rev-range "$rev_range" --output release-notes.md
+          python -m medmemory.changelog --tag "${GITHUB_REF_NAME}" --rev-range "$rev_range" --output release-notes.md
 
       - name: Download distributions
         uses: actions/download-artifact@v4

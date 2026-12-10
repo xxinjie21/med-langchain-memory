@@ -10,9 +10,9 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError as PydanticValidationError
 
-from med_langchain_memory.domain.session import SessionMeta, SessionStatus
-from med_langchain_memory.exceptions import IntegrityError, SessionNotFoundError, ValidationError
-from med_langchain_memory.stores.session_repository import (
+from medmemory.domain.session import SessionMeta, SessionStatus
+from medmemory.exceptions import IntegrityError, SessionNotFoundError, ValidationError
+from medmemory.stores.session_repository import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
     InMemorySessionRepository,

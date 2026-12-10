@@ -1,4 +1,4 @@
-"""``med_langchain_memory.release`` 发布守卫单测。
+"""``medmemory.release`` 发布守卫单测。
 
 覆盖两条发布门禁：
 
@@ -20,8 +20,8 @@ from pathlib import Path
 
 import pytest
 
-from med_langchain_memory import __version__ as PACKAGE_VERSION
-from med_langchain_memory.release import (
+from medmemory import __version__ as PACKAGE_VERSION
+from medmemory.release import (
     REQUIRED_SDIST_MEMBERS,
     REQUIRED_WHEEL_MEMBERS,
     TAG_PREFIX,
@@ -42,9 +42,9 @@ PYPROJECT_PATH = PROJECT_ROOT / "pyproject.toml"
 #: 与当前包版本一致的合法发布 tag。
 VALID_TAG = f"{TAG_PREFIX}{PACKAGE_VERSION}"
 
-WHEEL_NAME = f"med_langchain_memory-{PACKAGE_VERSION}-py3-none-any.whl"
-SDIST_NAME = f"med_langchain_memory-{PACKAGE_VERSION}.tar.gz"
-SDIST_ROOT = f"med_langchain_memory-{PACKAGE_VERSION}"
+WHEEL_NAME = f"medmemory-{PACKAGE_VERSION}-py3-none-any.whl"
+SDIST_NAME = f"medmemory-{PACKAGE_VERSION}.tar.gz"
+SDIST_ROOT = f"medmemory-{PACKAGE_VERSION}"
 
 
 def write_wheel(
@@ -71,8 +71,8 @@ def write_wheel(
             archive.writestr(member, "")
         if version is not None:
             archive.writestr(
-                f"med_langchain_memory-{PACKAGE_VERSION}.dist-info/METADATA",
-                f"Metadata-Version: 2.3\nName: med-langchain-memory\nVersion: {version}\n",
+                f"medmemory-{PACKAGE_VERSION}.dist-info/METADATA",
+                f"Metadata-Version: 2.3\nName: medmemory\nVersion: {version}\n",
             )
     return path
 
@@ -333,7 +333,7 @@ class TestInspectDist:
     def test_multiple_wheels_are_reported(self, tmp_path: Path) -> None:
         """边界：dist 里躺着两个 wheel（旧构建残留）时必须失败。"""
         write_dist(tmp_path)
-        write_wheel(tmp_path, name="med_langchain_memory-0.0.1-py3-none-any.whl")
+        write_wheel(tmp_path, name="medmemory-0.0.1-py3-none-any.whl")
         check = inspect_dist(tmp_path)
         assert check.ok is False
         assert any("multiple wheels" in error for error in check.errors)

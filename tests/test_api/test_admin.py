@@ -27,7 +27,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError as PydanticValidationError
 from starlette.requests import Request
 
-from med_langchain_memory.api import (
+from medmemory.api import (
     MAX_MIGRATION_BATCH_SIZE,
     AdminStatsResponse,
     MigrationRequest,
@@ -36,22 +36,22 @@ from med_langchain_memory.api import (
     create_app,
     get_history_resolver,
 )
-from med_langchain_memory.config import MedMemorySettings
-from med_langchain_memory.domain.message import MedMessage, MessageRole
-from med_langchain_memory.domain.session import SessionMeta, SessionStatus
-from med_langchain_memory.exceptions import IntegrityError, StoreNotFoundError
-from med_langchain_memory.lifecycle import (
+from medmemory.config import MedMemorySettings
+from medmemory.domain.message import MedMessage, MessageRole
+from medmemory.domain.session import SessionMeta, SessionStatus
+from medmemory.exceptions import IntegrityError, StoreNotFoundError
+from medmemory.lifecycle import (
     MigrationResult,
     SessionSnapshotPackage,
     SessionSnapshotter,
 )
-from med_langchain_memory.stores import (
+from medmemory.stores import (
     HistoryResolver,
     InMemorySessionRepository,
     SessionScope,
     StoreFactoryHistoryResolver,
 )
-from med_langchain_memory.stores.base import MedChatMessageHistory
+from medmemory.stores.base import MedChatMessageHistory
 
 #: 测试用命名空间坐标与查询参数。
 SCOPE = SessionScope(tenant_id="hosp-a", dept_id="cardio")
@@ -69,7 +69,7 @@ KNOWN_BACKENDS: tuple[str, ...] = ("memory", "redis")
 class _IsolatedHistory(MedChatMessageHistory):
     """实例级内存历史。
 
-    :class:`~med_langchain_memory.stores.memory_store.InMemoryMedHistory` 按类级字典
+    :class:`~medmemory.stores.memory_store.InMemoryMedHistory` 按类级字典
     共享数据，用它同时充当「源 / 目标」会让两侧看到同一份消息，无法断言迁移真的
     写到了目标后端，因此这里改用实例级列表。
     """
@@ -106,7 +106,7 @@ class _IsolatedHistory(MedChatMessageHistory):
 class _FakeResolver(HistoryResolver):
     """按 ``(后端名, 存储键)`` 缓存实例级历史的测试替身。
 
-    未登记的后端名与 :class:`~med_langchain_memory.stores.factory.StoreFactory`
+    未登记的后端名与 :class:`~medmemory.stores.factory.StoreFactory`
     行为一致，抛 :class:`StoreNotFoundError`。
     """
 

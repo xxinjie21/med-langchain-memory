@@ -17,9 +17,9 @@ from langchain_core.messages import BaseMessage
 from langchain_core.runnables import RunnableLambda
 from pydantic import ValidationError as PydanticValidationError
 
-import med_langchain_memory
-from med_langchain_memory.exceptions import TenantIsolationError, ValidationError
-from med_langchain_memory.runnable import (
+import medmemory
+from medmemory.exceptions import TenantIsolationError, ValidationError
+from medmemory.runnable import (
     NAMESPACE_SEPARATOR,
     STORAGE_KEY_PREFIX,
     MedRunnableWithMessageHistory,
@@ -29,7 +29,7 @@ from med_langchain_memory.runnable import (
     build_namespace_key,
     parse_namespace_key,
 )
-from med_langchain_memory.stores import InMemoryMedHistory, StoreFactory
+from medmemory.stores import InMemoryMedHistory, StoreFactory
 
 # --------------------------------------------------------------------- #
 # 测试替身
@@ -533,6 +533,6 @@ def test_build_config_patient_id_defaults_to_empty() -> None:
 
 def test_tenant_symbols_exported_from_package_root() -> None:
     """租户隔离三件套在包根导出，便于外部按命名空间自助构造。"""
-    assert med_langchain_memory.TenantContext is TenantContext
-    assert med_langchain_memory.SessionNamespace is SessionNamespace
-    assert med_langchain_memory.TenantGuard is TenantGuard
+    assert medmemory.TenantContext is TenantContext
+    assert medmemory.SessionNamespace is SessionNamespace
+    assert medmemory.TenantGuard is TenantGuard

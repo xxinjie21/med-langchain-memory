@@ -9,7 +9,7 @@ name: Integration
 # 破坏性演练（停主节点 → 从节点晋升）单独成片：它自己起一套集群，不污染只读套件。
 #
 # 分片表（用例路径 / 必需服务 / compose 服务名 / 初始化容器 / 环境变量 / 超时预算）
-# 由 `med_langchain_memory.testing.shards` 生成：`plan` 作业把它算成矩阵 JSON
+# 由 `medmemory.testing.shards` 生成：`plan` 作业把它算成矩阵 JSON
 # 写进 `$GITHUB_OUTPUT`，`integration` 作业用 `fromJSON` 消费——工作流里**不出现任何
 # 服务地址字面量，也不出现分片名清单**，新增分片只需改那个模块。
 #
@@ -64,7 +64,7 @@ jobs:
 
       - name: Emit shard matrix
         id: matrix
-        run: echo "matrix=$(python -m med_langchain_memory.testing.shards --format matrix)" >> "$GITHUB_OUTPUT"
+        run: echo "matrix=$(python -m medmemory.testing.shards --format matrix)" >> "$GITHUB_OUTPUT"
 
   integration:
     name: Integration (${{ matrix.shard }})
@@ -95,18 +95,18 @@ jobs:
 
       # 分片环境由 shards 模块生成：总开关 + 本分片的必需服务清单 + 本分片服务地址。
       - name: Resolve shard environment
-        run: python -m med_langchain_memory.testing.shards --shard "${{ matrix.shard }}" --format env >> "$GITHUB_ENV"
+        run: python -m medmemory.testing.shards --shard "${{ matrix.shard }}" --format env >> "$GITHUB_ENV"
 
       # 只拉起本分片需要的容器，并等健康检查通过。
       - name: Start shard services
         run: |
           docker compose -f docker-compose.integration.yml up -d --wait \
-            $(python -m med_langchain_memory.testing.shards --shard "${{ matrix.shard }}" --format compose)
+            $(python -m medmemory.testing.shards --shard "${{ matrix.shard }}" --format compose)
 
       # 集群分片多一步一次性组集群；非集群分片这里拿到空串，整步无事发生。
       - name: Run shard initializer
         run: |
-          initializer=$(python -m med_langchain_memory.testing.shards --shard "${{ matrix.shard }}" --format init)
+          initializer=$(python -m medmemory.testing.shards --shard "${{ matrix.shard }}" --format init)
           if [ -n "$initializer" ]; then
             docker compose -f docker-compose.integration.yml run --rm "$initializer"
           fi
@@ -114,13 +114,13 @@ jobs:
       # 前置守卫：本分片声明的服务必须真的可连，否则用例会集体 skip 而整轮依旧「绿」，
       # 把环境故障伪装成通过。
       - name: Preflight required services
-        run: python -m med_langchain_memory.testing.preflight
+        run: python -m medmemory.testing.preflight
 
       - name: Run integration tests
         run: |
           pytest -m integration \
             --junit-xml="reports/${{ matrix.shard }}/integration.xml" \
-            $(python -m med_langchain_memory.testing.shards --shard "${{ matrix.shard }}" --format paths)
+            $(python -m medmemory.testing.shards --shard "${{ matrix.shard }}" --format paths)
 
       # 无论用例成败都上传报告：pytest 已把失败写进 JUnit，汇总作业据此出总账与
       # 逐分片趋势（D47 起趋势与基线统一上收 aggregate 作业，分片不再各自渲染）。
@@ -204,7 +204,7 @@ jobs:
       # 同时把本轮报告快照进 baseline/，随缓存滚动给下一轮当基线。
       - name: Aggregate shard reports
         run: |
-          python -m med_langchain_memory.testing.aggregate \
+          python -m medmemory.testing.aggregate \
             --reports-dir reports \
             --baseline-dir baseline \
             --snapshot-dir baseline \
@@ -226,7 +226,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python -m med_langchain_memory.testing.notifier \
+          python -m medmemory.testing.notifier \
             --repo "${{ github.repository }}" \
             --sha "${{ github.sha }}" \
             --reports-dir reports \
@@ -266,7 +266,7 @@ jobs:
 
       - name: Render dashboard page
         run: |
-          python -m med_langchain_memory.testing.dashboard \
+          python -m medmemory.testing.dashboard \
             --reports-dir ledger/reports \
             --baseline-dir ledger/baseline \
             --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \

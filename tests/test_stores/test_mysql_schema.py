@@ -17,10 +17,10 @@ sqlalchemy = pytest.importorskip("sqlalchemy", reason="SQLAlchemy is an optional
 
 from sqlalchemy import Engine, create_engine, insert, select  # noqa: E402
 
-from med_langchain_memory.domain.message import MedMessage, MessageRole  # noqa: E402
-from med_langchain_memory.domain.session import SessionMeta, SessionStatus  # noqa: E402
-from med_langchain_memory.exceptions import StorageError, ValidationError  # noqa: E402
-from med_langchain_memory.stores.mysql_schema import (  # noqa: E402
+from medmemory.domain.message import MedMessage, MessageRole  # noqa: E402
+from medmemory.domain.session import SessionMeta, SessionStatus  # noqa: E402
+from medmemory.exceptions import StorageError, ValidationError  # noqa: E402
+from medmemory.stores.mysql_schema import (  # noqa: E402
     BASELINE_REVISION,
     MESSAGE_TABLE_PREFIX,
     MESSAGE_TABLES,

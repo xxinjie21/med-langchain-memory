@@ -19,7 +19,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnableLambda
 from pydantic import ValidationError as PydanticValidationError
 
-from med_langchain_memory.runnable import (
+from medmemory.runnable import (
     COMPRESSED_COUNT_KEY,
     COMPRESSED_RANGE_KEY,
     DEFAULT_SUMMARY_HEADER,
@@ -38,8 +38,8 @@ from med_langchain_memory.runnable import (
     extract_summary_text,
     is_summary_message,
 )
-from med_langchain_memory.runnable.trimmer import ContextWindowPolicy
-from med_langchain_memory.stores import StoreFactory
+from medmemory.runnable.trimmer import ContextWindowPolicy
+from medmemory.stores import StoreFactory
 
 # --------------------------------------------------------------------- #
 # 测试替身与夹具

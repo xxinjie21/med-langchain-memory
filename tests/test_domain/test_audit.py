@@ -12,7 +12,7 @@ import uuid
 import pytest
 from pydantic import ValidationError
 
-from med_langchain_memory.domain import (
+from medmemory.domain import (
     AuditAction,
     AuditEvent,
     AuditSink,
@@ -21,7 +21,7 @@ from med_langchain_memory.domain import (
     InMemoryAuditSink,
     make_audit_event,
 )
-from med_langchain_memory.exceptions import AuditSinkError, MedMemoryError
+from medmemory.exceptions import AuditSinkError, MedMemoryError
 
 
 # --------------------------------------------------------------------------- #

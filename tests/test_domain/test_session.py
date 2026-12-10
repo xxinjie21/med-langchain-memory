@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from med_langchain_memory.domain import SessionMeta, SessionStatus
-from med_langchain_memory.exceptions import StateTransitionError
+from medmemory.domain import SessionMeta, SessionStatus
+from medmemory.exceptions import StateTransitionError
 
 
 def make_session(**overrides: object) -> SessionMeta:

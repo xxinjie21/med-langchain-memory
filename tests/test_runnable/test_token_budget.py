@@ -19,7 +19,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 from langchain_core.runnables import RunnableLambda
 from pydantic import ValidationError as PydanticValidationError
 
-from med_langchain_memory.runnable import (
+from medmemory.runnable import (
     DEFAULT_TIKTOKEN_ENCODING,
     HeuristicTokenCounter,
     MedRunnableWithMessageHistory,
@@ -31,9 +31,9 @@ from med_langchain_memory.runnable import (
     resolve_token_counter,
     stored_token_count,
 )
-from med_langchain_memory.runnable.trimmer import ContextWindowPolicy
-from med_langchain_memory.stores import StoreFactory
-from med_langchain_memory.stores.base import MED_ROLE_KEY
+from medmemory.runnable.trimmer import ContextWindowPolicy
+from medmemory.stores import StoreFactory
+from medmemory.stores.base import MED_ROLE_KEY
 
 # --------------------------------------------------------------------- #
 # 测试替身与夹具

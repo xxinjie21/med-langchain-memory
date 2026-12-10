@@ -5,8 +5,8 @@
 
 from __future__ import annotations
 
-from med_langchain_memory.domain import MedMessage, MessageRole
-from med_langchain_memory.stores.base import MedChatMessageHistory
+from medmemory.domain import MedMessage, MessageRole
+from medmemory.stores.base import MedChatMessageHistory
 
 NAMESPACE = {
     "session_id": "s-1",

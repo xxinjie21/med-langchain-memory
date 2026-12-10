@@ -20,8 +20,8 @@ from pathlib import Path
 
 import pytest
 
-from med_langchain_memory.changelog import build_parser as build_changelog_parser
-from med_langchain_memory.release import TAG_PREFIX, build_parser
+from medmemory.changelog import build_parser as build_changelog_parser
+from medmemory.release import TAG_PREFIX, build_parser
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_PATH = PROJECT_ROOT / ".github" / "workflows" / "release.yml"
@@ -39,7 +39,7 @@ PINNED_ACTION_PATTERN = re.compile(r"[\w.-]+/[\w.-]+@(?:v\d+|release/v\d+)$")
 CLI_FLAGS = ("--tag", "--dist", "--expected-version", "--pyproject")
 
 #: changelog 生成器模块（发布说明由其渲染）。
-CHANGELOG_MODULE = "med_langchain_memory.changelog"
+CHANGELOG_MODULE = "medmemory.changelog"
 
 #: 工作流中 changelog CLI 的调用行（单行，无反斜杠续行）。
 CHANGELOG_INVOCATION_PATTERN = re.compile(
@@ -151,7 +151,7 @@ class TestVerifyJob:
     def test_uses_release_guard_cli_with_github_ref_name(self) -> None:
         """正向：守卫用 ``github.ref_name``（tag 名）驱动，而非硬编码版本。"""
         text = read_workflow()
-        assert 'python -m med_langchain_memory.release --tag "${{ github.ref_name }}"' in text
+        assert 'python -m medmemory.release --tag "${{ github.ref_name }}"' in text
         assert '--expected-version "${{ github.ref_name }}"' in text
         assert re.search(r"^\s+run:\s*pytest\s*$", text, re.MULTILINE)
         assert re.search(r"^\s+run:\s*python -m build\s*$", text, re.MULTILINE)
@@ -311,10 +311,10 @@ class TestConsistencyWithCode:
 
     def test_project_version_matches_package_version(self) -> None:
         """边界：发布所依赖的「版本单一事实源」在仓库内确实是自洽的。"""
-        import med_langchain_memory
+        import medmemory
 
         text = PYPROJECT_PATH.read_text(encoding="utf-8")
-        assert f'version = "{med_langchain_memory.__version__}"' in text
+        assert f'version = "{medmemory.__version__}"' in text
 
 
 class TestDocumentation:
@@ -322,7 +322,7 @@ class TestDocumentation:
         """正向：README 必须给出 tag 发布入口、守卫命令与开关变量三要素。"""
         readme = README_PATH.read_text(encoding="utf-8")
         assert WORKFLOW_PATH.name in readme
-        assert "python -m med_langchain_memory.release" in readme
+        assert "python -m medmemory.release" in readme
         assert "PUBLISH_TO_PYPI" in readme
 
     def test_readme_documents_tag_convention(self) -> None:

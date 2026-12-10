@@ -21,11 +21,11 @@ from typing import Any, ClassVar
 import pytest
 from behavior import MedHistoryBehaviorSuite
 
-from med_langchain_memory.domain import MedMessage, MessageRole
-from med_langchain_memory.exceptions import StorageError, ValidationError
-from med_langchain_memory.serde import ProtobufSerializer
-from med_langchain_memory.stores import StoreConfig, StoreFactory
-from med_langchain_memory.stores.file_store import FileFormat, FileMedHistory
+from medmemory.domain import MedMessage, MessageRole
+from medmemory.exceptions import StorageError, ValidationError
+from medmemory.serde import ProtobufSerializer
+from medmemory.stores import StoreConfig, StoreFactory
+from medmemory.stores.file_store import FileFormat, FileMedHistory
 
 NAMESPACE = {
     "session_id": "s-file",

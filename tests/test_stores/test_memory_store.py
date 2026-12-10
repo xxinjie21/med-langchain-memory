@@ -16,10 +16,10 @@ from typing import Any
 import pytest
 from behavior import MedHistoryBehaviorSuite
 
-from med_langchain_memory.domain import MedMessage, MessageRole
-from med_langchain_memory.stores import StoreConfig, StoreFactory
-from med_langchain_memory.stores import memory_store as memory_store_module
-from med_langchain_memory.stores.memory_store import InMemoryMedHistory
+from medmemory.domain import MedMessage, MessageRole
+from medmemory.stores import StoreConfig, StoreFactory
+from medmemory.stores import memory_store as memory_store_module
+from medmemory.stores.memory_store import InMemoryMedHistory
 
 NAMESPACE = {
     "session_id": "s-mem",

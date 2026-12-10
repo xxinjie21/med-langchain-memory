@@ -11,13 +11,13 @@ import threading
 
 import pytest
 
-from med_langchain_memory.domain.message import MedMessage, MessageRole
-from med_langchain_memory.exceptions import StorageError, ValidationError
-from med_langchain_memory.stores.message_repository import (
+from medmemory.domain.message import MedMessage, MessageRole
+from medmemory.exceptions import StorageError, ValidationError
+from medmemory.stores.message_repository import (
     InMemoryMessageRepository,
     MessageRepository,
 )
-from med_langchain_memory.stores.session_repository import SessionScope
+from medmemory.stores.session_repository import SessionScope
 
 SCOPE = SessionScope(tenant_id="hosp-a", dept_id="cardio")
 OTHER_TENANT = SessionScope(tenant_id="hosp-b", dept_id="cardio")

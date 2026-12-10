@@ -25,16 +25,16 @@ sqlalchemy = pytest.importorskip("sqlalchemy", reason="SQLAlchemy is an optional
 
 from sqlalchemy import Engine, create_engine, insert, select  # noqa: E402
 
-from med_langchain_memory.domain.message import MedMessage, MessageRole  # noqa: E402
-from med_langchain_memory.exceptions import ValidationError  # noqa: E402
-from med_langchain_memory.stores.mysql_schema import (  # noqa: E402
+from medmemory.domain.message import MedMessage, MessageRole  # noqa: E402
+from medmemory.exceptions import ValidationError  # noqa: E402
+from medmemory.stores.mysql_schema import (  # noqa: E402
     SHARD_COUNT,
     create_all,
     message_table,
     message_table_name,
     message_to_row,
 )
-from med_langchain_memory.stores.mysql_shard_router import (  # noqa: E402
+from medmemory.stores.mysql_shard_router import (  # noqa: E402
     DEFAULT_ROUTER,
     ShardRouter,
 )
@@ -426,7 +426,7 @@ class TestDefaultRouter:
             assert DEFAULT_ROUTER.shard_of(sid) == fresh.shard_of(sid)
 
     def test_is_exported_from_stores_package(self) -> None:
-        from med_langchain_memory import stores
+        from medmemory import stores
 
         assert stores.DEFAULT_ROUTER is DEFAULT_ROUTER
         assert stores.ShardRouter is ShardRouter

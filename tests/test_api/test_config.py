@@ -9,8 +9,8 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError as PydanticValidationError
 
-import med_langchain_memory
-from med_langchain_memory.config import (
+import medmemory
+from medmemory.config import (
     ACCESS_LOGGER_NAME,
     ENV_PREFIX,
     PACKAGE_LOGGER_NAME,
@@ -21,8 +21,8 @@ from med_langchain_memory.config import (
 def test_defaults_are_stable() -> None:
     """无环境变量时使用默认值，且版本号与包版本一致。"""
     settings = MedMemorySettings()
-    assert settings.app_name == "med-langchain-memory"
-    assert settings.app_version == med_langchain_memory.__version__
+    assert settings.app_name == "medmemory"
+    assert settings.app_version == medmemory.__version__
     assert settings.log_level == "INFO"
     assert settings.request_id_header == "X-Request-ID"
     assert settings.docs_enabled is True
@@ -88,6 +88,6 @@ def test_settings_are_frozen() -> None:
 
 def test_logger_and_env_prefix_constants() -> None:
     """logger 命名与访问 logger 均以包级 logger 为前缀。"""
-    assert PACKAGE_LOGGER_NAME == "med_langchain_memory"
+    assert PACKAGE_LOGGER_NAME == "medmemory"
     assert ACCESS_LOGGER_NAME == PACKAGE_LOGGER_NAME + ".api.access"
     assert ENV_PREFIX == "MED_MEMORY_"

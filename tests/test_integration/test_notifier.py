@@ -1,4 +1,4 @@
-"""``med_langchain_memory.testing.notifier`` 的离线单测（D49 commit status 发布）。
+"""``medmemory.testing.notifier`` 的离线单测（D49 commit status 发布）。
 
 全部用例只依赖标准库与合成 JUnit XML：HTTP 调用通过可注入的假 opener 覆盖，
 **不需要网络、GitHub token 或任何真实中间件**，因此这些用例在默认 ``pytest``
@@ -17,10 +17,10 @@ from urllib.request import Request
 
 import pytest
 
-from med_langchain_memory.exceptions import ValidationError
-from med_langchain_memory.testing import notifier
-from med_langchain_memory.testing.aggregate import build_aggregate, collect_shard_reports
-from med_langchain_memory.testing.notifier import (
+from medmemory.exceptions import ValidationError
+from medmemory.testing import notifier
+from medmemory.testing.aggregate import build_aggregate, collect_shard_reports
+from medmemory.testing.notifier import (
     EXIT_BAD_REPO,
     EXIT_POST_FAILED,
     EXIT_POSTED,
@@ -37,11 +37,11 @@ from med_langchain_memory.testing.notifier import (
     statuses_url,
     workflow_url,
 )
-from med_langchain_memory.testing.shards import shard_names
-from med_langchain_memory.testing.trend import JUNIT_REPORT_NAME
+from medmemory.testing.shards import shard_names
+from medmemory.testing.trend import JUNIT_REPORT_NAME
 
 #: notifier 模块的模块路径（子进程用例用它与真实 CLI 对齐）。
-NOTIFIER_MODULE = "med_langchain_memory.testing.notifier"
+NOTIFIER_MODULE = "medmemory.testing.notifier"
 
 #: 仓库根目录（子进程用例的 cwd 与 PYTHONPATH 基准）。
 PROJECT_ROOT = Path(__file__).resolve().parents[2]

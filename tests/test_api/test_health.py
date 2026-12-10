@@ -10,9 +10,9 @@ from collections.abc import Mapping
 
 from fastapi.testclient import TestClient
 
-import med_langchain_memory
-from med_langchain_memory.api import HealthProbe, create_app, run_probe
-from med_langchain_memory.config import MedMemorySettings
+import medmemory
+from medmemory.api import HealthProbe, create_app, run_probe
+from medmemory.config import MedMemorySettings
 
 
 def _client(probes: Mapping[str, HealthProbe] | None = None) -> TestClient:
@@ -26,7 +26,7 @@ def test_liveness_returns_ok() -> None:
     assert response.status_code == 200
     assert response.json() == {
         "status": "ok",
-        "app": "med-langchain-memory",
+        "app": "medmemory",
         "version": "0.1.0",
         "checks": {},
     }
@@ -68,8 +68,8 @@ def test_readiness_reports_degraded_when_probe_raises() -> None:
     assert response.status_code == 503
     assert response.json() == {
         "status": "degraded",
-        "app": "med-langchain-memory",
-        "version": med_langchain_memory.__version__,
+        "app": "medmemory",
+        "version": medmemory.__version__,
         "checks": {"es": False},
     }
 

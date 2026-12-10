@@ -1,4 +1,4 @@
-"""``med_langchain_memory.testing.trend`` 的离线单测（D41 夜间 CI 趋势上报）。
+"""``medmemory.testing.trend`` 的离线单测（D41 夜间 CI 趋势上报）。
 
 全部用例只依赖标准库与合成 JUnit XML，**不需要任何真实中间件、Docker 或网络**，
 因此这些用例在默认 ``pytest`` 下就会执行（不带 ``integration`` 标记）。
@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from med_langchain_memory.exceptions import ValidationError
-from med_langchain_memory.testing.trend import (
+from medmemory.exceptions import ValidationError
+from medmemory.testing.trend import (
     DEFAULT_SLOWEST_LIMIT,
     CaseResult,
     SuiteReport,

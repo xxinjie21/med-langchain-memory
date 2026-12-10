@@ -16,13 +16,13 @@ from fastapi.testclient import TestClient
 from starlette.responses import Response
 from starlette.types import Message, Receive, Scope, Send
 
-from med_langchain_memory.api import (
+from medmemory.api import (
     DEFAULT_REQUEST_ID_HEADER,
     PROCESS_TIME_HEADER,
     RequestLoggingMiddleware,
     create_app,
 )
-from med_langchain_memory.config import PACKAGE_LOGGER_NAME, MedMemorySettings
+from medmemory.config import PACKAGE_LOGGER_NAME, MedMemorySettings
 
 _HEX32 = re.compile(r"\A[0-9a-f]{32}\Z")
 

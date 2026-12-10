@@ -1,4 +1,4 @@
-"""``med_langchain_memory.changelog`` 变更日志生成器单测。
+"""``medmemory.changelog`` 变更日志生成器单测。
 
 全部离线：git log 文本为合成字符串，``collect_commits`` 的 ``subprocess.run``
 用 monkeypatch 替身替换；每个公开函数均含正向用例与边界 / 异常用例，
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from med_langchain_memory.changelog import (
+from medmemory.changelog import (
     BREAKING_SECTION_TITLE,
     GIT_LOG_FORMAT,
     SHORT_HASH_LENGTH,
@@ -493,7 +493,7 @@ class TestMain:
 
 
 class TestCommandLineEntry:
-    """``python -m med_langchain_memory.changelog`` 真实入口（子进程）。"""
+    """``python -m medmemory.changelog`` 真实入口（子进程）。"""
 
     #: 子进程环境：``PYTHONPATH`` 指向 src，与 pytest 的 ``pythonpath`` 配置一致。
     SUBPROCESS_ENV = {**os.environ, "PYTHONPATH": str(PROJECT_ROOT / "src")}
@@ -510,7 +510,7 @@ class TestCommandLineEntry:
             [
                 sys.executable,
                 "-m",
-                "med_langchain_memory.changelog",
+                "medmemory.changelog",
                 "--log-file",
                 str(log_file),
                 "--tag",
@@ -529,7 +529,7 @@ class TestCommandLineEntry:
     def test_module_reports_git_failure_exit_code(self, tmp_path: Path) -> None:
         """边界：非 git 目录下真实 git 失败，进程以退出码 2 结束。"""
         completed = subprocess.run(
-            [sys.executable, "-m", "med_langchain_memory.changelog", "--tag", "v1.0.0"],
+            [sys.executable, "-m", "medmemory.changelog", "--tag", "v1.0.0"],
             cwd=tmp_path,
             env=self.SUBPROCESS_ENV,
             capture_output=True,

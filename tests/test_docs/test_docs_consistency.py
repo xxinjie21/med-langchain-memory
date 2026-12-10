@@ -164,8 +164,8 @@ class TestStorageSpecMatchesCode:
 
     def test_enum_values_documented(self, spec_text: str) -> None:
         """正向：MessageRole / SessionStatus 的全部取值都必须写进规范。"""
-        from med_langchain_memory.domain.message import MessageRole
-        from med_langchain_memory.domain.session import SessionStatus
+        from medmemory.domain.message import MessageRole
+        from medmemory.domain.session import SessionStatus
 
         for role in MessageRole:
             assert role.value in spec_text, f"role {role.value} not documented"
@@ -174,7 +174,7 @@ class TestStorageSpecMatchesCode:
 
     def test_state_machine_table_matches_domain_code(self, spec_text: str) -> None:
         """正向：规范的状态流转表必须与领域层状态机逐条一致。"""
-        from med_langchain_memory.domain.session import _ALLOWED_TRANSITIONS
+        from medmemory.domain.session import _ALLOWED_TRANSITIONS
 
         for source, targets in _ALLOWED_TRANSITIONS.items():
             row = _table_row_for(spec_text, source.value)
@@ -185,7 +185,7 @@ class TestStorageSpecMatchesCode:
 
     def test_state_machine_terminal_state_documented(self, spec_text: str) -> None:
         """边界：终态（无出边）必须在规范中显式标注为终态。"""
-        from med_langchain_memory.domain.session import _ALLOWED_TRANSITIONS, SessionStatus
+        from medmemory.domain.session import _ALLOWED_TRANSITIONS, SessionStatus
 
         terminal = [s for s, targets in _ALLOWED_TRANSITIONS.items() if not targets]
         assert terminal == [SessionStatus.DELETED]
@@ -193,7 +193,7 @@ class TestStorageSpecMatchesCode:
 
     def test_storage_key_template_matches_code(self, spec_text: str) -> None:
         """正向：规范给出的统一存储键模板必须能由领域模型实例复现。"""
-        from med_langchain_memory.domain.session import SessionMeta
+        from medmemory.domain.session import SessionMeta
 
         meta = SessionMeta(
             session_id="s-20261005-001",
@@ -209,7 +209,7 @@ class TestStorageSpecMatchesCode:
 
     def test_id_constraint_documented(self, spec_text: str) -> None:
         """正向：业务 ID 的字符集约束必须与领域层实现一致。"""
-        from med_langchain_memory.domain.message import IdStr
+        from medmemory.domain.message import IdStr
 
         pattern = str(IdStr.__metadata__[0].pattern)  # type: ignore[attr-defined]
         assert pattern == r"^[A-Za-z0-9_.-]+$"
@@ -218,28 +218,28 @@ class TestStorageSpecMatchesCode:
 
     def test_redis_key_suffixes_match_code(self, spec_text: str) -> None:
         """正向：Redis 键后缀常量必须出现在规范中。"""
-        redis_store = pytest.importorskip("med_langchain_memory.stores.redis_store")
+        redis_store = pytest.importorskip("medmemory.stores.redis_store")
         assert redis_store.MESSAGES_SUFFIX in spec_text
         assert redis_store.META_SUFFIX in spec_text
 
     def test_mysql_sharding_documented(self, spec_text: str) -> None:
         """正向：分表数量与首尾表名必须与 mysql_schema 实现一致。"""
-        schema = pytest.importorskip("med_langchain_memory.stores.mysql_schema")
+        schema = pytest.importorskip("medmemory.stores.mysql_schema")
         assert str(schema.SHARD_COUNT) in spec_text
         assert schema.message_table_name(0) in spec_text
         assert schema.message_table_name(schema.SHARD_COUNT - 1) in spec_text
 
     def test_mysql_sharding_boundary_rejects_out_of_range(self) -> None:
         """边界：分表编号越界必须被拒绝（文档描述的 16 张表是硬边界）。"""
-        schema = pytest.importorskip("med_langchain_memory.stores.mysql_schema")
-        from med_langchain_memory.exceptions import ValidationError
+        schema = pytest.importorskip("medmemory.stores.mysql_schema")
+        from medmemory.exceptions import ValidationError
 
         with pytest.raises(ValidationError):
             schema.message_table_name(schema.SHARD_COUNT)
 
     def test_es_index_naming_documented(self, spec_text: str) -> None:
         """正向：ES 归档索引前缀与月度滚动格式必须与 es_store 实现一致。"""
-        es_store = pytest.importorskip("med_langchain_memory.stores.es_store")
+        es_store = pytest.importorskip("medmemory.stores.es_store")
         assert es_store.ARCHIVE_INDEX_PREFIX in spec_text
         assert f"{es_store.ARCHIVE_INDEX_PREFIX}-{{yyyy.MM}}" in spec_text
         assert es_store.monthly_index(1_700_000_000_000).startswith(
@@ -248,7 +248,7 @@ class TestStorageSpecMatchesCode:
 
     def test_snapshot_package_format_matches_code(self, spec_text: str) -> None:
         """正向：快照文件包魔数与 schema 版本必须与 snapshot 实现一致。"""
-        from med_langchain_memory.lifecycle.snapshot import (
+        from medmemory.lifecycle.snapshot import (
             DEFAULT_SCHEMA_VERSION,
             SessionSnapshotPackage,
         )
@@ -261,7 +261,7 @@ class TestStorageSpecMatchesCode:
 
     def test_masking_rules_documented(self, spec_text: str) -> None:
         """正向：内置脱敏规则名必须全部写进规范。"""
-        from med_langchain_memory.privacy.masker import BUILTIN_RULES
+        from medmemory.privacy.masker import BUILTIN_RULES
 
         assert BUILTIN_RULES, "builtin mask rules must not be empty"
         for rule in BUILTIN_RULES:
@@ -277,7 +277,7 @@ class TestReadmeMatchesCode:
 
     def test_all_api_endpoints_documented(self, readme_text: str) -> None:
         """正向：OpenAPI 契约中的每个 方法+路径 都必须在 README 端点表中出现。"""
-        from med_langchain_memory.api.app import create_app
+        from medmemory.api.app import create_app
 
         spec = create_app().openapi()
         paths = spec["paths"]
@@ -288,7 +288,7 @@ class TestReadmeMatchesCode:
 
     def test_all_store_backends_documented(self, readme_text: str) -> None:
         """正向：工厂已注册的每个后端名都必须出现在 README。"""
-        from med_langchain_memory.stores import StoreFactory
+        from medmemory.stores import StoreFactory
 
         backends = StoreFactory.available()
         assert backends, "no store backend registered"
@@ -316,7 +316,7 @@ class TestReadmeMatchesCode:
 
     def test_quick_start_import_path_is_real(self, readme_text: str) -> None:
         """边界：README 快速开始里的 StoreFactory 入口必须真实存在且可用。"""
-        from med_langchain_memory.stores import StoreFactory
+        from medmemory.stores import StoreFactory
 
         assert "StoreFactory" in readme_text
         assert "memory" in StoreFactory.available()
@@ -337,7 +337,7 @@ class TestArchitectureDocMatchesCode:
 
     def test_all_layer_packages_documented(self, arch_text: str) -> None:
         """正向：src 下每个分层子包都必须在架构文档中出现。"""
-        package_dir = PROJECT_ROOT / "src" / "med_langchain_memory"
+        package_dir = PROJECT_ROOT / "src" / "medmemory"
         layers = sorted(
             p.name for p in package_dir.iterdir() if p.is_dir() and p.name != "__pycache__"
         )
@@ -347,7 +347,7 @@ class TestArchitectureDocMatchesCode:
 
     def test_all_exception_types_documented(self, arch_text: str) -> None:
         """正向：异常体系中的每个业务异常都必须写进架构文档错误表。"""
-        from med_langchain_memory import exceptions as exc_module
+        from medmemory import exceptions as exc_module
 
         base = exc_module.MedMemoryError
         names = sorted(

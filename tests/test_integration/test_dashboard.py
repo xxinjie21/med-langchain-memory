@@ -1,4 +1,4 @@
-"""``med_langchain_memory.testing.dashboard`` 的离线单测（D48 夜间看板）。
+"""``medmemory.testing.dashboard`` 的离线单测（D48 夜间看板）。
 
 全部用例只依赖标准库与合成 JUnit XML，**不需要任何真实中间件、Docker 或网络**，
 因此这些用例在默认 ``pytest`` 下就会执行（不带 ``integration`` 标记）。
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from med_langchain_memory.testing.aggregate import (
+from medmemory.testing.aggregate import (
     EXIT_FAILURES,
     EXIT_INCOMPLETE,
     EXIT_OK,
@@ -23,7 +23,7 @@ from med_langchain_memory.testing.aggregate import (
     build_aggregate,
     collect_shard_reports,
 )
-from med_langchain_memory.testing.dashboard import (
+from medmemory.testing.dashboard import (
     DASHBOARD_INDEX_NAME,
     DASHBOARD_TITLE,
     DEFAULT_OUTPUT_PATH,
@@ -32,11 +32,11 @@ from med_langchain_memory.testing.dashboard import (
     main,
     render_dashboard,
 )
-from med_langchain_memory.testing.shards import shard_names
-from med_langchain_memory.testing.trend import DEFAULT_SLOWEST_LIMIT, JUNIT_REPORT_NAME
+from medmemory.testing.shards import shard_names
+from medmemory.testing.trend import DEFAULT_SLOWEST_LIMIT, JUNIT_REPORT_NAME
 
 #: 看板模块的模块路径（子进程用例用它与真实 CLI 对齐）。
-DASHBOARD_MODULE = "med_langchain_memory.testing.dashboard"
+DASHBOARD_MODULE = "medmemory.testing.dashboard"
 
 #: 仓库根目录（子进程用例的 cwd 与 PYTHONPATH 基准）。
 PROJECT_ROOT = Path(__file__).resolve().parents[2]

@@ -1,7 +1,7 @@
 """Compile protos/med_session.proto into Python modules.
 
 Equivalent of ``make proto`` but portable (Windows/Linux/macOS).
-Generated files are written to ``src/med_langchain_memory/serde/``
+Generated files are written to ``src/medmemory/serde/``
 and are committed to the repository, so end users never need protoc.
 
 Usage:
@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PROTO_DIR = ROOT / "protos"
 PROTO_FILE = PROTO_DIR / "med_session.proto"
-OUT_DIR = ROOT / "src" / "med_langchain_memory" / "serde"
+OUT_DIR = ROOT / "src" / "medmemory" / "serde"
 
 
 def main() -> int:

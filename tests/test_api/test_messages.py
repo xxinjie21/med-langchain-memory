@@ -21,7 +21,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError as PydanticValidationError
 from starlette.requests import Request
 
-from med_langchain_memory.api import (
+from medmemory.api import (
     MAX_APPEND_BATCH,
     MessageAppendRequest,
     MessageCreate,
@@ -31,11 +31,11 @@ from med_langchain_memory.api import (
     get_message_masker,
     get_message_repository,
 )
-from med_langchain_memory.config import MedMemorySettings
-from med_langchain_memory.domain.message import MedMessage, MessageRole
-from med_langchain_memory.privacy.policies import PolicyMasker
-from med_langchain_memory.stores.message_repository import InMemoryMessageRepository
-from med_langchain_memory.stores.session_repository import InMemorySessionRepository
+from medmemory.config import MedMemorySettings
+from medmemory.domain.message import MedMessage, MessageRole
+from medmemory.privacy.policies import PolicyMasker
+from medmemory.stores.message_repository import InMemoryMessageRepository
+from medmemory.stores.session_repository import InMemorySessionRepository
 
 #: 默认命名空间查询参数。
 SCOPE_PARAMS: dict[str, str] = {"tenant_id": "hosp-a", "dept_id": "cardio"}

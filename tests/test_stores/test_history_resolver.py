@@ -17,16 +17,16 @@ from pathlib import Path
 
 import pytest
 
-from med_langchain_memory.domain.message import MedMessage, MessageRole
-from med_langchain_memory.exceptions import StorageError, StoreNotFoundError
-from med_langchain_memory.stores import (
+from medmemory.domain.message import MedMessage, MessageRole
+from medmemory.exceptions import StorageError, StoreNotFoundError
+from medmemory.stores import (
     HistoryResolver,
     InMemoryMedHistory,
     SessionScope,
     StoreFactoryHistoryResolver,
 )
-from med_langchain_memory.stores.base import MedChatMessageHistory
-from med_langchain_memory.stores.file_store import FileMedHistory
+from medmemory.stores.base import MedChatMessageHistory
+from medmemory.stores.file_store import FileMedHistory
 
 #: 测试用命名空间坐标。
 SCOPE = SessionScope(tenant_id="hosp-a", dept_id="cardio")

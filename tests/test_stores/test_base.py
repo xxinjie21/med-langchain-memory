@@ -8,14 +8,14 @@ from __future__ import annotations
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from med_langchain_memory.domain import MedMessage, MessageRole, SessionMeta, SessionStatus
-from med_langchain_memory.exceptions import (
+from medmemory.domain import MedMessage, MessageRole, SessionMeta, SessionStatus
+from medmemory.exceptions import (
     StateTransitionError,
     StorageError,
     TenantIsolationError,
     ValidationError,
 )
-from med_langchain_memory.stores import (
+from medmemory.stores import (
     MED_ROLE_KEY,
     MedChatMessageHistory,
     from_langchain_message,

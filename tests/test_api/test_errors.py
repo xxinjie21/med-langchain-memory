@@ -15,7 +15,7 @@ from fastapi import Request
 from fastapi.testclient import TestClient
 from starlette.requests import Request as StarletteRequest
 
-from med_langchain_memory.api import (
+from medmemory.api import (
     DEFAULT_ERROR_STATUS,
     STATUS_MAP,
     create_app,
@@ -23,7 +23,7 @@ from med_langchain_memory.api import (
     request_id_of,
     status_for,
 )
-from med_langchain_memory.exceptions import (
+from medmemory.exceptions import (
     AuditSinkError,
     FallbackExhaustedError,
     IntegrityError,

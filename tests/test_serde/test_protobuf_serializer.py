@@ -10,10 +10,10 @@ import uuid
 
 import pytest
 
-from med_langchain_memory.domain.message import MedMessage, MessageRole
-from med_langchain_memory.domain.session import SessionMeta, SessionStatus
-from med_langchain_memory.serde import ProtobufSerializer, SerializationError, Serializer
-from med_langchain_memory.serde import med_session_pb2 as pb
+from medmemory.domain.message import MedMessage, MessageRole
+from medmemory.domain.session import SessionMeta, SessionStatus
+from medmemory.serde import ProtobufSerializer, SerializationError, Serializer
+from medmemory.serde import med_session_pb2 as pb
 
 
 def _make_message(

@@ -22,10 +22,10 @@ import pytest
 from behavior import MedHistoryBehaviorSuite
 from redis.exceptions import RedisClusterException, RedisError
 
-from med_langchain_memory.domain import MedMessage, MessageRole
-from med_langchain_memory.exceptions import StorageError
-from med_langchain_memory.stores import StoreFactory
-from med_langchain_memory.stores.redis_cluster_store import (
+from medmemory.domain import MedMessage, MessageRole
+from medmemory.exceptions import StorageError
+from medmemory.stores import StoreFactory
+from medmemory.stores.redis_cluster_store import (
     RedisClusterMedHistory,
     build_cluster_client,
 )
@@ -273,7 +273,7 @@ class TestBuildClusterClient:
             {"host": "10.0.0.1", "port": 6379},
             {"host": "10.0.0.2", "port": 6379},
         ]
-        with patch("med_langchain_memory.stores.redis_cluster_store.RedisCluster") as mock_cluster:
+        with patch("medmemory.stores.redis_cluster_store.RedisCluster") as mock_cluster:
             mock_cluster.return_value = object()  # 仅校验调用入参，不真正建连
             build_cluster_client(nodes, max_connections=32)
 
@@ -331,7 +331,7 @@ class TestFactoryIntegration:
         assert built.client is client
 
     def test_create_from_config(self, client: fakeredis.FakeRedis) -> None:
-        from med_langchain_memory.stores import StoreConfig
+        from medmemory.stores import StoreConfig
 
         config = StoreConfig(backend="redis-cluster", options={"client": client})
 

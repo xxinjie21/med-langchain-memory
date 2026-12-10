@@ -1,4 +1,4 @@
-"""合规保留期 :mod:`med_langchain_memory.lifecycle.retention` 单元测试。
+"""合规保留期 :mod:`medmemory.lifecycle.retention` 单元测试。
 
 测试直接针对 ``MedChatMessageHistory`` 抽象接口：用隔离的 :class:`FakeHistory`
 作为存储替身（各自持有独立数据，不按 storage_key 共享），覆盖保留期策略判定、
@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import pytest
 
-from med_langchain_memory.domain import MedMessage, MessageRole
-from med_langchain_memory.domain.message import now_millis
-from med_langchain_memory.domain.session import SessionStatus
-from med_langchain_memory.exceptions import StateTransitionError
-from med_langchain_memory.lifecycle import (
+from medmemory.domain import MedMessage, MessageRole
+from medmemory.domain.message import now_millis
+from medmemory.domain.session import SessionStatus
+from medmemory.exceptions import StateTransitionError
+from medmemory.lifecycle import (
     PurgeResult,
     RetentionManager,
     RetentionPolicy,
@@ -22,7 +22,7 @@ from med_langchain_memory.lifecycle import (
     purge_expired_session,
     soft_delete_session,
 )
-from med_langchain_memory.stores.base import MedChatMessageHistory
+from medmemory.stores.base import MedChatMessageHistory
 
 MS_DAY = 86_400_000
 

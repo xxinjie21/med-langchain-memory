@@ -18,14 +18,14 @@ from typing import ClassVar
 import pytest
 from conftest import NAMESPACE, make_messages
 
-from med_langchain_memory.domain.session import SessionStatus
-from med_langchain_memory.exceptions import StorageError
-from med_langchain_memory.lifecycle import (
+from medmemory.domain.session import SessionStatus
+from medmemory.exceptions import StorageError
+from medmemory.lifecycle import (
     ArchiveResult,
     TtlArchiver,
     archive_expired_session,
 )
-from med_langchain_memory.stores.base import MedChatMessageHistory
+from medmemory.stores.base import MedChatMessageHistory
 
 
 class FakeTtlHistory(MedChatMessageHistory):
@@ -304,7 +304,7 @@ def _es_integration():
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "test_stores"))
     from fake_es import FakeElasticsearch  # type: ignore
 
-    from med_langchain_memory.stores.es_store import EsArchiveMedHistory
+    from medmemory.stores.es_store import EsArchiveMedHistory
 
     client = FakeElasticsearch()
 

@@ -12,11 +12,11 @@ import hashlib
 import pytest
 from conftest import NAMESPACE, FakeHistory, make_messages
 
-from med_langchain_memory.exceptions import (
+from medmemory.exceptions import (
     IntegrityError,
     TenantIsolationError,
 )
-from med_langchain_memory.lifecycle import (
+from medmemory.lifecycle import (
     DEFAULT_SCHEMA_VERSION,
     SessionSnapshotPackage,
     SessionSnapshotter,
@@ -24,8 +24,8 @@ from med_langchain_memory.lifecycle import (
     restore_session,
     snapshot_session,
 )
-from med_langchain_memory.serde import SerializationError
-from med_langchain_memory.serde.protobuf_serializer import ProtobufSerializer
+from medmemory.serde import SerializationError
+from medmemory.serde.protobuf_serializer import ProtobufSerializer
 
 
 # ====================================================================== #

@@ -1,4 +1,4 @@
-"""``med_langchain_memory.testing.services`` 单元测试。
+"""``medmemory.testing.services`` 单元测试。
 
 被测模块是集成测试的「开关 + 探针」，因此这里**不需要任何中间件**：
 正向用例用回环地址上的临时监听端口，异常用例用刚关闭的空闲端口，
@@ -19,8 +19,8 @@ from contextlib import contextmanager
 
 import pytest
 
-from med_langchain_memory.exceptions import ValidationError
-from med_langchain_memory.testing import (
+from medmemory.exceptions import ValidationError
+from medmemory.testing import (
     CLUSTER_ANNOUNCE_ENV,
     COMPOSE_HINT,
     DEFAULT_SERVICES,
@@ -193,7 +193,7 @@ class TestWaitForService:
             probes.append(port)
             return False
 
-        monkeypatch.setattr("med_langchain_memory.testing.services.probe_tcp", never_ready)
+        monkeypatch.setattr("medmemory.testing.services.probe_tcp", never_ready)
         assert wait_for_service(make_service(6379), timeout=0.05, interval=0.01) is False
         assert len(probes) > 1
 

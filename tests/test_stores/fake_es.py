@@ -1,6 +1,6 @@
 """内存版 Elasticsearch 客户端替身，供 ES 归档存储单测使用。
 
-只实现被 :mod:`med_langchain_memory.stores.es_store` 真正调用的 API 子集：
+只实现被 :mod:`medmemory.stores.es_store` 真正调用的 API 子集：
 ``bulk`` / ``search`` / ``count`` / ``delete_by_query`` 以及
 ``indices.put_index_template`` / ``indices.exists_index_template``。
 

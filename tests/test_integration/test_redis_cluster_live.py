@@ -26,11 +26,11 @@ from typing import Any
 import pytest
 from behavior import MedHistoryBehaviorSuite
 
-from med_langchain_memory.domain import MedMessage, MessageRole
-from med_langchain_memory.serde import ProtobufSerializer
-from med_langchain_memory.stores import MedChatMessageHistory
-from med_langchain_memory.stores.redis_cluster_store import RedisClusterMedHistory
-from med_langchain_memory.stores.redis_store import MESSAGES_SUFFIX, META_SUFFIX
+from medmemory.domain import MedMessage, MessageRole
+from medmemory.serde import ProtobufSerializer
+from medmemory.stores import MedChatMessageHistory
+from medmemory.stores.redis_cluster_store import RedisClusterMedHistory
+from medmemory.stores.redis_store import MESSAGES_SUFFIX, META_SUFFIX
 
 NAMESPACE: dict[str, str] = {
     "session_id": "s-cluster-live",

@@ -17,9 +17,9 @@ from pathlib import Path
 
 import pytest
 
-from med_langchain_memory.exceptions import StorageError, ValidationError
-from med_langchain_memory.stores import file_lock as file_lock_module
-from med_langchain_memory.stores.file_lock import FileLock, lock_fd, unlock_fd
+from medmemory.exceptions import StorageError, ValidationError
+from medmemory.stores import file_lock as file_lock_module
+from medmemory.stores.file_lock import FileLock, lock_fd, unlock_fd
 
 
 @pytest.fixture

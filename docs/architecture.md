@@ -1,6 +1,6 @@
 # 架构与设计决策
 
-> **med-langchain-memory** — 医疗专属 LangChain 分布式会话存储中间件
+> **medmemory** — 医疗专属 LangChain 分布式会话存储中间件
 > 配套阅读：[对外存储规范](./storage-spec.md) ｜ 迭代计划：`ROADMAP.md`
 
 本文件说明系统的分层结构、一次请求的完整链路，以及若干关键设计决策（ADR 风格）。
@@ -89,7 +89,7 @@ LLM 本身无状态，对话的「记忆」必须由外部存储承担。本库�
 * `domain` / `serde` 为叶子层，无内部依赖；
 * 下层不得反向 import 上层（如 `stores` 不得引用 `api`）；
 * `api` 是**可选依赖层**：未安装 FastAPI 时整包仍可正常使用，因此
-  `med_langchain_memory/__init__.py` 不导入 `api`；
+  `medmemory/__init__.py` 不导入 `api`；
 * `testing` 是**旁路层**：只依赖 `exceptions`，不依赖任何中间件客户端，
   也不被其它层引用（仅 `tests/` 使用）。
 
@@ -224,7 +224,7 @@ HTTP POST /sessions/{id}/messages
 ### ADR-10 · 发布门禁用「可执行模块」而非 YAML 里的内联脚本
 
 **决策**：tag 发布（`.github/workflows/release.yml`）把版本一致性与产物完整性
-两件事都收敛到 `med_langchain_memory/release.py` 一个纯标准库模块里，
+两件事都收敛到 `medmemory/release.py` 一个纯标准库模块里，
 工作流只负责按顺序调用：
 
 ```
@@ -350,10 +350,10 @@ Docker Desktop（Windows / macOS）上容器 IP 与子网网关都不可从宿�
 ### ADR-14 · 集成测试用「必需服务前置守卫」防假绿灯，而不是相信 skip
 
 **决策**：`integration.yml` 在执行用例**之前**先跑
-`python -m med_langchain_memory.testing.preflight`，由 `MED_MEMORY_IT_REQUIRED`
+`python -m medmemory.testing.preflight`，由 `MED_MEMORY_IT_REQUIRED`
 声明「必须可用」的服务清单；任一服务不可用即整步失败。
 地址不再手写在工作流里：每个分片的清单与地址由
-`med_langchain_memory.testing.shards --format env` 生成（见 ADR-15），
+`medmemory.testing.shards --format env` 生成（见 ADR-15），
 用例步骤与守卫步骤读同一份 `$GITHUB_ENV`：
 
 | 关注点 | 实现 | 为什么这样切 |
@@ -362,7 +362,7 @@ Docker Desktop（Windows / macOS）上容器 IP 与子网网关都不可从宿�
 | 判定 | `PreflightReport.ok` = 无解析错误 且 全部服务 `ready` | 复用 `ServiceStatus.ready`，与用例夹具同一套判定口径 |
 | 服务名拼错 | 记进 `errors` 而非抛异常 | 守卫的价值在于把问题**一次列全**，而不是首个错误就退出 |
 | 地址来源 | 分片模块生成后写进 `$GITHUB_ENV`（缺省值来自 `DEFAULT_SERVICES`） | 用例与守卫读同一份地址，杜绝「步骤里改了端口、守卫还在探旧端口」 |
-| 入口 | `python -m med_langchain_memory.testing.preflight`（模块路径） | 包根上的 `main` / `build_parser` 已属于 `trend` 的 CLI，导出会静默覆盖 |
+| 入口 | `python -m medmemory.testing.preflight`（模块路径） | 包根上的 `main` / `build_parser` 已属于 `trend` 的 CLI，导出会静默覆盖 |
 
 **理由**：
 
@@ -386,7 +386,7 @@ Docker Desktop（Windows / macOS）上容器 IP 与子网网关都不可从宿�
 `integration.yml` 用 `strategy.matrix` 并行执行；每个分片在自己的 runner 上
 **只拉起自己需要的容器**。分片表（用例路径 / 必需服务 / compose 服务名 /
 初始化容器 / 环境变量 / 墙钟预算）全部由纯标准库模块
-`med_langchain_memory.testing.shards` 给出，工作流只调用它的 CLI：
+`medmemory.testing.shards` 给出，工作流只调用它的 CLI：
 
 | 关注点 | 实现 | 为什么这样切 |
 |---|---|---|
@@ -422,7 +422,7 @@ Docker Desktop（Windows / macOS）上容器 IP 与子网网关都不可从宿�
 **决策**：在矩阵作业之后追加 `aggregate` 作业（`needs: integration` + `if: always()`），
 把五个分片的 JUnit 报告聚合成一份 Markdown 总账写进 Job Summary，
 并用**单一退出码**给出整轮集成测试的结论。聚合逻辑放在纯标准库模块
-`med_langchain_memory.testing.aggregate`：
+`medmemory.testing.aggregate`：
 
 | 关注点 | 实现 | 为什么这样切 |
 |---|---|---|
@@ -598,7 +598,7 @@ commit status 把结论推到提交维度：仓库首页徽章常亮，任何点
 
 ### ADR-22 · 发布说明由 Conventional Commits 渲染，而不是 GitHub 自动生成
 
-**决策**：新增 `med_langchain_memory/changelog.py`（纯标准库，与 `release.py`
+**决策**：新增 `medmemory/changelog.py`（纯标准库，与 `release.py`
 同级的发布工程工具）：解析 `git log` 输出里符合 Conventional Commits 规范的提交
 （`type(scope)!: description`，`!` 或 `BREAKING CHANGE:` 脚注标记破坏性变更），
 按 type 分组渲染 Markdown（Breaking Changes 置顶），由 `release.yml` 的
@@ -616,7 +616,7 @@ commit status 把结论推到提交维度：仓库首页徽章常亮，任何点
 **理由**：D38 的发布流水线把「版本守卫 + 产物校验」卡得很死，但 Release 的
 正文一直交给 GitHub 自动生成——那是唯一一个「内容质量不受本项目控制」的发布
 产物。提交信息本来就有严格规范，解析成本是一层正则，换来结构稳定、可本地
-预演（`python -m med_langchain_memory.changelog`）、可随仓库演进调整章节的
+预演（`python -m medmemory.changelog`）、可随仓库演进调整章节的
 发布说明。
 
 **代价**：解析只认 Conventional Commits，不合规提交会被静默跳过（合并提交
@@ -627,7 +627,7 @@ commit status 把结论推到提交维度：仓库首页徽章常亮，任何点
 
 ### ADR-23 · 提交规范用「字段级规则守门」保证，而不是依赖 Review 自觉
 
-**决策**：新增 `med_langchain_memory/testing/commitlint.py`（纯标准库）：
+**决策**：新增 `medmemory/testing/commitlint.py`（纯标准库）：
 按 Conventional Commits 规范校验提交信息的**字段级规则**——主题行匹配
 `type(scope)!: description`、type 在白名单内、scope 在白名单内、描述无尾随
 空白/句点、主题行 ≤ 72 字符、正文以空行分隔；git 注释行（`#` 开头）在解析
@@ -718,9 +718,9 @@ lint 已落地历史）、以及手工 `python -m ...commitlint --message/--mess
 | 发布说明 | `changelog.py`（纯标准库，与 `release.py` 同级的发布工程工具）解析 git log 里的 Conventional Commits，按 type 分组渲染 Markdown（Breaking Changes 置顶），`release.yml` 以 `--notes-file` 替代 `--generate-notes`；范围为上一个 tag..HEAD（`git describe` 推断，首轮回退全历史）；离线单测在 `tests/test_changelog.py`，工作流契约在 `tests/test_ci/test_release_workflow.py::TestReleaseNotes`（ADR-22） |
 | 提交守门 | `testing/commitlint.py`（纯标准库）按同一套 Conventional Commits 规范做字段级规则校验（主题行 type/scope/描述、正文分隔、72 字符上限），pre-commit 的 `commit-msg` 钩子在本地拦、`ci.yml` 的 `commit-lint` 作业（仅 `pull_request`，范围 `origin/<base>..HEAD`）在 PR 上拦；退出码 `0/1/2` = 合规 / 违规 / 用法或 git 错误；离线单测在 `tests/test_integration/test_commitlint.py`，工作流契约在 `tests/test_ci/test_workflow.py::TestCommitLintJob`（ADR-23） |
 | 覆盖率门禁 | CI `--cov-fail-under=85`，实际维持在 99% |
-| 发布门禁 | `med_langchain_memory/release.py`（纯标准库）校验 tag ↔ pyproject ↔ `__version__` 与 sdist/wheel 完整性；`tests/test_ci/test_release_workflow.py` 静态校验 `release.yml`（触发条件、作业顺序、最小权限、动作锁版本、CLI 选项真实存在） |
+| 发布门禁 | `medmemory/release.py`（纯标准库）校验 tag ↔ pyproject ↔ `__version__` 与 sdist/wheel 完整性；`tests/test_ci/test_release_workflow.py` 静态校验 `release.yml`（触发条件、作业顺序、最小权限、动作锁版本、CLI 选项真实存在） |
 | 文档一致性 | `tests/test_docs/` 校验文档字段 / 端点 / 后端清单与代码、proto、pyproject 保持同步 |
 
 ---
 
-_本文件描述设计意图；实现细节以 `src/med_langchain_memory/` 源码为准。_
+_本文件描述设计意图；实现细节以 `src/medmemory/` 源码为准。_

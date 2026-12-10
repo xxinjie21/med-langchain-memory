@@ -1,7 +1,7 @@
-# med-langchain-memory
+# medmemory
 
-[![CI](https://github.com/xxinjie21/med-langchain-memory/actions/workflows/ci.yml/badge.svg)](https://github.com/xxinjie21/med-langchain-memory/actions/workflows/ci.yml)
-[![Integration nightly](https://img.shields.io/github/actions/workflow/status/xxinjie21/med-langchain-memory/integration.yml?branch=main&label=integration%20nightly)](https://github.com/xxinjie21/med-langchain-memory/actions/workflows/integration.yml)
+[![CI](https://github.com/xxinjie21/medmemory/actions/workflows/ci.yml/badge.svg)](https://github.com/xxinjie21/medmemory/actions/workflows/ci.yml)
+[![Integration nightly](https://img.shields.io/github/actions/workflow/status/xxinjie21/medmemory/integration.yml?branch=main&label=integration%20nightly)](https://github.com/xxinjie21/medmemory/actions/workflows/integration.yml)
 [![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green.svg)](./LICENSE)
 [![Ruff](https://img.shields.io/badge/lint-ruff-261230.svg)](https://github.com/astral-sh/ruff)
@@ -71,7 +71,7 @@
 | `elasticsearch` | `EsArchiveMedHistory` | 冷归档，按月滚动索引 + bulk 批量写入 | `[es]` |
 
 ```python
-from med_langchain_memory.stores import StoreFactory
+from medmemory.stores import StoreFactory
 
 StoreFactory.available()  # 例：['elasticsearch', 'file', 'memory', 'mysql', 'redis', 'redis-cluster']
 ```
@@ -108,7 +108,7 @@ domain/     MedMessage · SessionMeta · AuditEvent
 ## 模块结构
 
 ```
-src/med_langchain_memory/
+src/medmemory/
 ├── domain/        # 领域模型：MedMessage、SessionMeta（Pydantic 强类型实体）
 ├── serde/         # 序列化层：Protobuf 编解码（med_session_pb2）、统一序列化接口
 ├── stores/        # 存储适配器：内存 / 文件 / Redis / MySQL / ES，统一接口 + 工厂注册
@@ -129,23 +129,23 @@ src/med_langchain_memory/
 其余后端与能力按需安装 extras：
 
 ```bash
-pip install med-langchain-memory                  # 核心（memory / file 后端）
-pip install "med-langchain-memory[redis]"         # + Redis 单机 / 集群
-pip install "med-langchain-memory[mysql]"         # + MySQL 分表（含 pymysql 驱动）
-pip install "med-langchain-memory[es]"            # + Elasticsearch 归档
-pip install "med-langchain-memory[api]"           # + FastAPI 接口层
-pip install "med-langchain-memory[token]"         # + tiktoken Token 计数
-pip install "med-langchain-memory[dev]"           # 开发/测试全套（含测试替身与 lint 工具）
+pip install medmemory                  # 核心（memory / file 后端）
+pip install "medmemory[redis]"         # + Redis 单机 / 集群
+pip install "medmemory[mysql]"         # + MySQL 分表（含 pymysql 驱动）
+pip install "medmemory[es]"            # + Elasticsearch 归档
+pip install "medmemory[api]"           # + FastAPI 接口层
+pip install "medmemory[token]"         # + tiktoken Token 计数
+pip install "medmemory[dev]"           # 开发/测试全套（含测试替身与 lint 工具）
 ```
 
-> 也可组合安装：`pip install "med-langchain-memory[redis,api,token]"`。
+> 也可组合安装：`pip install "medmemory[redis,api,token]"`。
 
 ---
 
 ## 快速开始
 
 ```python
-from med_langchain_memory.stores import StoreFactory
+from medmemory.stores import StoreFactory
 
 history = StoreFactory.create(
     "memory",
@@ -163,7 +163,7 @@ for msg in history.get_med_messages():  # 按时序读取
 LCEL 上下文工程（时序裁剪 → 摘要压缩 → Token 预算）：
 
 ```python
-from med_langchain_memory.runnable import (
+from medmemory.runnable import (
     ContextWindowPolicy,
     MedRunnableWithMessageHistory,
     SummaryPolicy,
@@ -181,7 +181,7 @@ runnable = MedRunnableWithMessageHistory(
 启动 API 服务：
 
 ```bash
-uvicorn med_langchain_memory.api.app:create_app --factory
+uvicorn medmemory.api.app:create_app --factory
 ```
 
 ---
@@ -264,7 +264,7 @@ docker compose -f docker-compose.integration.yml down -v
 | MySQL 前置 | DBAPI 驱动 `pymysql` 随 `[mysql]` / `[dev]` extras 一起装，缺失时 MySQL 用例跳过 |
 | CI | 可选工作流 `.github/workflows/integration.yml`（手动触发 + **每日夜间定时**），不阻塞 `ci.yml` 必过门禁；按服务**分片并行**，跑之前先过分片前置守卫，五个分片只产出各自的 JUnit 报告，趋势与总账统一由汇总作业基于**同一份滚动基线**渲染，由看板作业发布为 GitHub Pages 页面，并由汇总作业把整轮结论回写为 commit status 徽章（context: `integration/nightly`，见下） |
 
-探针与开关逻辑在 `med_langchain_memory/testing/services.py`，只用标准库，
+探针与开关逻辑在 `medmemory/testing/services.py`，只用标准库，
 因此「能不能跑」的判断本身不依赖任何中间件客户端。
 
 ### 前置守卫：把「集体跳过」变成红灯
@@ -277,14 +277,14 @@ docker compose -f docker-compose.integration.yml down -v
 # 本地：服务起好后先自检，再跑用例
 docker compose -f docker-compose.integration.yml up -d
 MED_MEMORY_IT=1 MED_MEMORY_IT_REQUIRED=redis,mysql,elasticsearch,redis-cluster \
-  python -m med_langchain_memory.testing.preflight
+  python -m medmemory.testing.preflight
 MED_MEMORY_IT=1 pytest -m integration
 ```
 
 | 项 | 说明 |
 |---|---|
 | 变量 | `MED_MEMORY_IT_REQUIRED`（逗号分隔，去空白去重）；未声明任何服务时守卫直接通过 |
-| 入口 | `python -m med_langchain_memory.testing.preflight`，可选 `--wait SECONDS` 轮询等待容器冷启动 |
+| 入口 | `python -m medmemory.testing.preflight`，可选 `--wait SECONDS` 轮询等待容器冷启动 |
 | 退出码 | 全部就绪（或未声明）为 `0`；存在未就绪 / 拼错的服务为 `1` |
 | 边界 | 只判 TCP 可达，不握手；「集群是否已收敛」由用例自己的夹具（`CLUSTER INFO`）兜底 |
 
@@ -303,17 +303,17 @@ MED_MEMORY_IT=1 pytest -m integration
 | `redis-cluster-failover` | `test_redis_cluster_failover.py` | `redis-cluster` | 6 节点 + `redis-cluster-init` 一次性组集群 | 25m |
 
 分片表（用例路径 / 必需服务 / compose 服务名 / 初始化容器 / 环境变量 / 超时预算）是
-**单一真值来源**，由 `med_langchain_memory/testing/shards.py` 生成（纯标准库），
+**单一真值来源**，由 `medmemory/testing/shards.py` 生成（纯标准库），
 工作流里不出现任何服务地址字面量，也不硬编码分片名、容器名与分片数量——新增分片只需改那个模块：
 
 ```bash
-python -m med_langchain_memory.testing.shards                                   # 列出全部分片
-python -m med_langchain_memory.testing.shards --format matrix                   # GitHub Actions 矩阵 JSON（分片名 + 超时预算）
-python -m med_langchain_memory.testing.shards --shard mysql --format required   # redis,mysql… 里本分片那几项
-python -m med_langchain_memory.testing.shards --shard redis --format paths      # 可直接拼在 pytest 后面
-python -m med_langchain_memory.testing.shards --shard redis-cluster --format compose
-python -m med_langchain_memory.testing.shards --shard redis-cluster --format init
-python -m med_langchain_memory.testing.shards --shard redis --format env        # KEY=VALUE，可 >> $GITHUB_ENV
+python -m medmemory.testing.shards                                   # 列出全部分片
+python -m medmemory.testing.shards --format matrix                   # GitHub Actions 矩阵 JSON（分片名 + 超时预算）
+python -m medmemory.testing.shards --shard mysql --format required   # redis,mysql… 里本分片那几项
+python -m medmemory.testing.shards --shard redis --format paths      # 可直接拼在 pytest 后面
+python -m medmemory.testing.shards --shard redis-cluster --format compose
+python -m medmemory.testing.shards --shard redis-cluster --format init
+python -m medmemory.testing.shards --shard redis --format env        # KEY=VALUE，可 >> $GITHUB_ENV
 ```
 
 | 项 | 说明 |
@@ -328,7 +328,7 @@ python -m med_langchain_memory.testing.shards --shard redis --format env        
 ```bash
 docker compose -f docker-compose.integration.yml up -d --wait mysql
 MED_MEMORY_IT=1 MED_MEMORY_IT_REQUIRED=mysql pytest -m integration \
-  $(python -m med_langchain_memory.testing.shards --shard mysql --format paths)
+  $(python -m medmemory.testing.shards --shard mysql --format paths)
 docker compose -f docker-compose.integration.yml down -v
 ```
 
@@ -342,13 +342,13 @@ docker compose -f docker-compose.integration.yml down -v
 | 步骤 | 动作 |
 |---|---|
 | 服务 | `docker compose -f docker-compose.integration.yml up -d --wait <本分片服务>`：中间件统一走 compose（`services:` 无法按矩阵分片），`--wait` 等健康检查通过；集群分片再多一步 `run --rm redis-cluster-init` |
-| 环境 | `python -m med_langchain_memory.testing.shards --shard <分片> --format env >> "$GITHUB_ENV"`：总开关、本分片必需服务清单与地址全部由模块给出 |
-| 守卫 | `python -m med_langchain_memory.testing.preflight` 在用例之前跑：本分片的必需服务任一不可用即整步失败（见上） |
+| 环境 | `python -m medmemory.testing.shards --shard <分片> --format env >> "$GITHUB_ENV"`：总开关、本分片必需服务清单与地址全部由模块给出 |
+| 守卫 | `python -m medmemory.testing.preflight` 在用例之前跑：本分片的必需服务任一不可用即整步失败（见上） |
 | 报告 | `pytest -m integration --junit-xml=reports/<分片>/integration.xml`，失败也照常出报告，随后按分片上传为 artifact 供汇总作业下载 |
 
 `fail-fast: false`：一个分片红不代表其它分片没有价值，五个分片各自出结论。
 
-汇总与趋势口径在 `med_langchain_memory/testing/trend.py` 与 `testing/aggregate.py`，
+汇总与趋势口径在 `medmemory/testing/trend.py` 与 `testing/aggregate.py`，
 **纯标准库**（`xml.etree.ElementTree`），汇总口径一律从 `<testcase>` 子节点推导，
 不信任 `<testsuite>` 上的 `tests=` / `failures=` 属性。
 
@@ -359,7 +359,7 @@ docker compose -f docker-compose.integration.yml down -v
 
 ```bash
 MED_MEMORY_IT=1 pytest -m integration --junit-xml=reports/redis/integration.xml
-python -m med_langchain_memory.testing.trend reports/redis/integration.xml --output reports/redis/trend.md
+python -m medmemory.testing.trend reports/redis/integration.xml --output reports/redis/trend.md
 ```
 
 首次运行（没有基线）时基线列显示 `—`，不会报错。
@@ -379,16 +379,16 @@ python -m med_langchain_memory.testing.trend reports/redis/integration.xml --out
 | 失败用例 | 跨分片清单，带 `分片 · classname::name` 前缀，同名用例不会混淆 |
 | 最慢用例 | 跨分片排序的前 N 条（`--slowest`，默认 5） |
 
-聚合逻辑在 `med_langchain_memory/testing/aggregate.py`，**纯标准库**；用例明细的解析
+聚合逻辑在 `medmemory/testing/aggregate.py`，**纯标准库**；用例明细的解析
 直接复用 `testing/trend.py`，不重复实现一遍 XML 解析：
 
 ```bash
 # 只看本轮总账
-python -m med_langchain_memory.testing.aggregate --reports-dir reports \
+python -m medmemory.testing.aggregate --reports-dir reports \
   --output reports/integration-aggregate.md
 
 # 与上一轮对比：--baseline-dir 指向上一轮的报告，--snapshot-dir 把本轮存给下一轮
-python -m med_langchain_memory.testing.aggregate --reports-dir reports \
+python -m medmemory.testing.aggregate --reports-dir reports \
   --baseline-dir baseline --snapshot-dir baseline \
   --output reports/integration-aggregate.md
 ```
@@ -428,7 +428,7 @@ JUnit XML。`dashboard` 作业把**同一份总账**渲染成一份自包含 HTM
 
 | 项 | 说明 |
 |---|---|
-| 渲染 | `python -m med_langchain_memory.testing.dashboard --reports-dir ledger/reports --baseline-dir ledger/baseline --output site/index.html`，纯标准库；页面数据与 Job Summary **同源同口径**（直接消费 `aggregate` 模块的聚合结果，不重新解析 XML、不重新定义通过率口径） |
+| 渲染 | `python -m medmemory.testing.dashboard --reports-dir ledger/reports --baseline-dir ledger/baseline --output site/index.html`，纯标准库；页面数据与 Job Summary **同源同口径**（直接消费 `aggregate` 模块的聚合结果，不重新解析 XML、不重新定义通过率口径） |
 | 数据来源 | `aggregate` 作业在**聚合之前**上传的 `integration-ledger` artifact：既有本轮分片报告，也有刚恢复出来的上一轮基线——聚合的 `--snapshot-dir` 会把 `baseline/` 覆盖成本轮快照，所以上传必须发生在聚合之前，否则看板只能「本轮 vs 本轮」 |
 | 发布 | `peaceiris/actions-gh-pages@v4`（`publish_dir: ./site`、`keep_files: true`，每轮只覆盖 `index.html`）；`contents: write` 权限只授予这一个作业 |
 | 门禁 | 看板**不是门禁**：作业 `if: always()`，矩阵或汇总红了也发布；退出码 `0/1/2/3` 与聚合 CLI 一致，仅供本地排查 |
@@ -438,7 +438,7 @@ JUnit XML。`dashboard` 作业把**同一份总账**渲染成一份自包含 HTM
 本地复现（不起容器，拿已有的报告目录即可）：
 
 ```bash
-python -m med_langchain_memory.testing.dashboard \
+python -m medmemory.testing.dashboard \
   --reports-dir reports --baseline-dir baseline \
   --run-url "https://github.com/<owner>/<repo>/actions/runs/<run_id>" \
   --output site/index.html
@@ -454,7 +454,7 @@ python -m med_langchain_memory.testing.dashboard \
 看板是「打开才看」的视图，徽章是「一眼就看」的视图：`aggregate` 作业末尾把
 **同一份总账的结论**回写成 commit status（context: `integration/nightly`），
 于是 README 顶部徽章与提交页 / 检查列表都有「最近一轮夜间集成绿没绿」的一眼结论。
-发布逻辑在 `med_langchain_memory/testing/notifier.py`，**纯标准库**
+发布逻辑在 `medmemory/testing/notifier.py`，**纯标准库**
 （`urllib.request` + `json`）：
 
 | 项 | 说明 |
@@ -469,7 +469,7 @@ python -m med_langchain_memory.testing.dashboard \
 本地生成本仓库的徽章片段（或换成自己的 `owner/name` 粘进 README）：
 
 ```bash
-python -m med_langchain_memory.testing.notifier --repo xxinjie21/med-langchain-memory --print-badge
+python -m medmemory.testing.notifier --repo xxinjie21/medmemory --print-badge
 ```
 
 离线单测在 `tests/test_integration/test_notifier.py`（假 opener 替身 + 子进程级
@@ -517,7 +517,7 @@ docker compose -f docker-compose.integration.yml up -d
 | `docker` CLI | 宿主机需有可用的 `docker` 命令；缺失时该模块整体跳过 |
 
 拓扑解析与目标选择（`CLUSTER NODES` 文本解析、主/从配对、容器名映射、可注入时钟的轮询）
-全部抽在 `med_langchain_memory/testing/cluster.py` 里，**纯标准库**，
+全部抽在 `medmemory/testing/cluster.py` 里，**纯标准库**，
 因此这部分逻辑在没有 Docker 与 Redis 的机器上也有完整的离线单测。
 
 ---
@@ -525,7 +525,7 @@ docker compose -f docker-compose.integration.yml up -d
 ## 发布与版本
 
 **版本单一事实源**：`pyproject.toml` 的 `[project].version` 与包内
-`med_langchain_memory.__version__` 必须逐字一致（由 `tests/test_package.py` 守住），
+`medmemory.__version__` 必须逐字一致（由 `tests/test_package.py` 守住），
 发布 tag 也必须与之逐字一致。
 
 发布流程由 `.github/workflows/release.yml` 承载，只由 `v*` 形态的 tag 触发
@@ -550,8 +550,8 @@ git push origin v0.1.0        # 触发 release.yml
 守卫本身是一个纯标准库模块，可在本地预演同样的检查：
 
 ```bash
-python -m med_langchain_memory.release --tag v0.1.0                     # 版本一致性
-python -m med_langchain_memory.release --dist dist --expected-version v0.1.0   # 产物完整性
+python -m medmemory.release --tag v0.1.0                     # 版本一致性
+python -m medmemory.release --dist dist --expected-version v0.1.0   # 产物完整性
 ```
 
 两条命令通过返回 `0`，失败返回 `1` 并逐条打印差异（CI 日志里可直接定位）。
@@ -561,8 +561,8 @@ python -m med_langchain_memory.release --dist dist --expected-version v0.1.0   #
 Markdown（Breaking Changes 章节置顶，未知 type 也有兜底标题），本地即可预演：
 
 ```bash
-python -m med_langchain_memory.changelog --tag v0.1.0 --rev-range v0.0.9..HEAD
-python -m med_langchain_memory.changelog --log-file commits.txt --output notes.md  # 离线渲染
+python -m medmemory.changelog --tag v0.1.0 --rev-range v0.0.9..HEAD
+python -m medmemory.changelog --log-file commits.txt --output notes.md  # 离线渲染
 ```
 
 ---

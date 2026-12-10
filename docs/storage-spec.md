@@ -3,7 +3,7 @@
 > **状态**：已发布（Published） ｜ **规范版本**：`1` ｜ **协议源文件**：`protos/med_session.proto`
 > **适用对象**：任何需要读写本库医疗会话数据的下游服务（Java / Go / Python / …）
 
-本文件是 **med-langchain-memory** 对外发布的存储契约。本库是规范定义方，下游服务必须严格
+本文件是 **medmemory** 对外发布的存储契约。本库是规范定义方，下游服务必须严格
 遵循本文件与 `protos/med_session.proto` 的字段、键名与序列化约定，方可与本库数据互通。
 
 ---
@@ -57,7 +57,7 @@
 | protobuf 语法 | `proto3` |
 | 包名 | `med.session.v1` |
 | Java 包 | `com.medlangchain.memory.proto.v1`（`java_multiple_files = true`） |
-| Go 包 | `github.com/xxinjie21/med-langchain-memory/gen/go/medsessionv1` |
+| Go 包 | `github.com/xxinjie21/medmemory/gen/go/medsessionv1` |
 
 ---
 
@@ -343,4 +343,4 @@ payload_len(4B, LE) | payload(protobuf SessionSnapshot) | sha256(32B)
 
 ---
 
-_本规范由 med-langchain-memory 维护；协议源文件：`protos/med_session.proto`。_
+_本规范由 medmemory 维护；协议源文件：`protos/med_session.proto`。_

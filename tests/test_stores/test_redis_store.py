@@ -23,11 +23,11 @@ from behavior import MedHistoryBehaviorSuite
 from redis import Redis
 from redis.exceptions import RedisError
 
-from med_langchain_memory.domain import MedMessage, MessageRole, SessionStatus
-from med_langchain_memory.exceptions import StorageError, ValidationError
-from med_langchain_memory.serde import ProtobufSerializer
-from med_langchain_memory.stores import StoreConfig, StoreFactory
-from med_langchain_memory.stores.redis_store import (
+from medmemory.domain import MedMessage, MessageRole, SessionStatus
+from medmemory.exceptions import StorageError, ValidationError
+from medmemory.serde import ProtobufSerializer
+from medmemory.stores import StoreConfig, StoreFactory
+from medmemory.stores.redis_store import (
     DEFAULT_REDIS_URL,
     MESSAGES_SUFFIX,
     META_SUFFIX,

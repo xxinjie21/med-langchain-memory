@@ -14,9 +14,9 @@ from typing import Any
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_core.runnables import RunnableLambda
 
-from med_langchain_memory.runnable import MedRunnableWithMessageHistory
-from med_langchain_memory.stores import StoreFactory
-from med_langchain_memory.stores.factory import StoreNotFoundError
+from medmemory.runnable import MedRunnableWithMessageHistory
+from medmemory.stores import StoreFactory
+from medmemory.stores.factory import StoreNotFoundError
 
 
 def _make_runnable() -> RunnableLambda:

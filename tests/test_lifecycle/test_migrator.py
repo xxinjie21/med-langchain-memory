@@ -9,19 +9,19 @@ from __future__ import annotations
 
 import pytest
 
-from med_langchain_memory.domain import MedMessage, MessageRole
-from med_langchain_memory.exceptions import (
+from medmemory.domain import MedMessage, MessageRole
+from medmemory.exceptions import (
     StorageError,
     TenantIsolationError,
     ValidationError,
 )
-from med_langchain_memory.lifecycle import (
+from medmemory.lifecycle import (
     MigrationCursor,
     MigrationResult,
     Migrator,
     migrate_session,
 )
-from med_langchain_memory.stores.base import MedChatMessageHistory
+from medmemory.stores.base import MedChatMessageHistory
 
 NAMESPACE = {
     "session_id": "s-1",

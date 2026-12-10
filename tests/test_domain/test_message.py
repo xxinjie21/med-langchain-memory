@@ -8,7 +8,7 @@ import uuid
 import pytest
 from pydantic import ValidationError
 
-from med_langchain_memory.domain import MedMessage, MessageRole, new_message_id
+from medmemory.domain import MedMessage, MessageRole, new_message_id
 
 
 def make_message(**overrides: object) -> MedMessage:

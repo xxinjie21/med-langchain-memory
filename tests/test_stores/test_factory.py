@@ -11,13 +11,13 @@ from collections.abc import Iterator
 import pytest
 from pydantic import ValidationError as PydanticValidationError
 
-from med_langchain_memory.domain import MedMessage
-from med_langchain_memory.exceptions import (
+from medmemory.domain import MedMessage
+from medmemory.exceptions import (
     StorageError,
     StoreNotFoundError,
     StoreRegistrationError,
 )
-from med_langchain_memory.stores import MedChatMessageHistory, StoreConfig, StoreFactory
+from medmemory.stores import MedChatMessageHistory, StoreConfig, StoreFactory
 
 NAMESPACE = {
     "session_id": "s-001",

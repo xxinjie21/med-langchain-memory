@@ -79,7 +79,7 @@ class TestJobs:
     def test_test_job_runs_pytest_with_coverage_gate(self) -> None:
         text = read_workflow()
         assert re.search(r"^\s{2}test:", text, re.MULTILINE)
-        assert "--cov=med_langchain_memory" in text
+        assert "--cov=medmemory" in text
         assert re.search(r"--cov-fail-under=\d+", text)
 
     def test_matrix_does_not_fail_fast(self) -> None:
@@ -149,18 +149,18 @@ class TestCommitLintJob:
     def test_job_runs_the_real_cli_entry(self) -> None:
         """运行命令必须是真实存在的 ``python -m`` 入口与 PR 范围表达式。"""
         text = read_workflow()
-        assert "python -m med_langchain_memory.testing.commitlint" in text
+        assert "python -m medmemory.testing.commitlint" in text
         assert "origin/${{ github.base_ref }}..HEAD" in text
 
     def test_cli_options_exist_for_the_documented_usage(self) -> None:
         """交叉校验：工作流用到的模块与选项在 CLI 解析器里真实存在。"""
-        from med_langchain_memory.testing import commitlint
+        from medmemory.testing import commitlint
 
         parser = commitlint.build_parser()
         options = {option for action in parser._actions for option in action.option_strings}
         assert "--message" in options
         assert "--message-file" in options
-        assert commitlint.__name__ == "med_langchain_memory.testing.commitlint"
+        assert commitlint.__name__ == "medmemory.testing.commitlint"
 
     def test_pre_commit_hook_wired_at_commit_msg_stage(self) -> None:
         """pre-commit 的 ``commit-msg`` 钩子与 CI 作业共用同一个入口。"""
@@ -168,4 +168,4 @@ class TestCommitLintJob:
         assert config_path.is_file(), "missing .pre-commit-config.yaml"
         config = config_path.read_text(encoding="utf-8")
         assert "stages: [commit-msg]" in config
-        assert "python -m med_langchain_memory.testing.commitlint --message-file" in config
+        assert "python -m medmemory.testing.commitlint --message-file" in config

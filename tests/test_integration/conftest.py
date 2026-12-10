@@ -34,7 +34,7 @@ _STORES_TESTS_DIR = Path(__file__).resolve().parents[1] / "test_stores"
 if str(_STORES_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_STORES_TESTS_DIR))
 
-from med_langchain_memory.testing import (  # noqa: E402
+from medmemory.testing import (  # noqa: E402
     IntegrationService,
     check_service,
     cluster_startup_nodes,
@@ -117,7 +117,7 @@ def redis_cluster_live(redis_cluster_service: IntegrationService) -> Iterator[An
     """
     redis_module = pytest.importorskip("redis", reason="redis is an optional dependency")
 
-    from med_langchain_memory.stores.redis_cluster_store import build_cluster_client
+    from medmemory.stores.redis_cluster_store import build_cluster_client
 
     client = build_cluster_client(cluster_startup_nodes(redis_cluster_service))
     deadline = time.monotonic() + CLUSTER_WAIT_SECONDS
@@ -152,7 +152,7 @@ def mysql_live(mysql_service: IntegrationService) -> Iterator[Any]:
     from sqlalchemy import create_engine, text
     from sqlalchemy.exc import SQLAlchemyError
 
-    from med_langchain_memory.stores.mysql_schema import create_all
+    from medmemory.stores.mysql_schema import create_all
 
     engine = create_engine(mysql_service.url, pool_pre_ping=True)
     deadline = time.monotonic() + WAIT_SECONDS

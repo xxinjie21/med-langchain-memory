@@ -16,9 +16,9 @@ from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolM
 from langchain_core.runnables import RunnableLambda
 from pydantic import ValidationError as PydanticValidationError
 
-import med_langchain_memory
-from med_langchain_memory.domain.message import MedMessage, MessageRole
-from med_langchain_memory.runnable import (
+import medmemory
+from medmemory.domain.message import MedMessage, MessageRole
+from medmemory.runnable import (
     ContextWindowPolicy,
     MedRunnableWithMessageHistory,
     TimeWindowTrimmer,
@@ -27,9 +27,9 @@ from med_langchain_memory.runnable import (
     is_system_message,
     med_role_of,
 )
-from med_langchain_memory.runnable.trimmer import CREATED_AT_KEY
-from med_langchain_memory.stores import InMemoryMedHistory
-from med_langchain_memory.stores.base import MED_ROLE_KEY, to_langchain_message
+from medmemory.runnable.trimmer import CREATED_AT_KEY
+from medmemory.stores import InMemoryMedHistory
+from medmemory.stores.base import MED_ROLE_KEY, to_langchain_message
 
 # --------------------------------------------------------------------- #
 # 测试夹具与替身
@@ -474,5 +474,5 @@ def test_runnable_trim_context_without_policy_returns_copy() -> None:
 
 def test_trimmer_symbols_are_exported() -> None:
     """裁剪相关符号由 ``runnable`` 包统一导出。"""
-    assert med_langchain_memory.runnable.TimeWindowTrimmer is TimeWindowTrimmer
-    assert med_langchain_memory.runnable.ContextWindowPolicy is ContextWindowPolicy
+    assert medmemory.runnable.TimeWindowTrimmer is TimeWindowTrimmer
+    assert medmemory.runnable.ContextWindowPolicy is ContextWindowPolicy

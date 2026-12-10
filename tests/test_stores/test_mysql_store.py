@@ -9,7 +9,7 @@
 * 构造与健壮性用例：TTL 拒绝、惰性建引擎、``ensure_schema`` 幂等、工厂注册与异常包装。
 
 全部用例跑在 **SQLite 内存库**（``StaticPool`` 共享同一内存实例）上，
-建表复用生产同一份 :data:`~med_langchain_memory.stores.mysql_schema.METADATA`，
+建表复用生产同一份 :data:`~medmemory.stores.mysql_schema.METADATA`，
 无需真实 MySQL 即可运行。
 """
 
@@ -27,18 +27,18 @@ pytest.importorskip("sqlalchemy", reason="SQLAlchemy is an optional dependency")
 from sqlalchemy import Engine, create_engine, insert, select  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
-from med_langchain_memory.domain import MedMessage, MessageRole, SessionStatus  # noqa: E402
-from med_langchain_memory.exceptions import StorageError, ValidationError  # noqa: E402
-from med_langchain_memory.stores import StoreConfig, StoreFactory  # noqa: E402
-from med_langchain_memory.stores.mysql_schema import (  # noqa: E402
+from medmemory.domain import MedMessage, MessageRole, SessionStatus  # noqa: E402
+from medmemory.exceptions import StorageError, ValidationError  # noqa: E402
+from medmemory.stores import StoreConfig, StoreFactory  # noqa: E402
+from medmemory.stores.mysql_schema import (  # noqa: E402
     BASELINE_REVISION,
     MESSAGE_TABLES,
     SESSION_TABLE,
     create_all,
     message_table,
 )
-from med_langchain_memory.stores.mysql_shard_router import DEFAULT_ROUTER, ShardRouter  # noqa: E402
-from med_langchain_memory.stores.mysql_store import (  # noqa: E402
+from medmemory.stores.mysql_shard_router import DEFAULT_ROUTER, ShardRouter  # noqa: E402
+from medmemory.stores.mysql_store import (  # noqa: E402
     DEFAULT_MYSQL_URL,
     MySQLMedHistory,
 )

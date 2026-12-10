@@ -1,4 +1,4 @@
-"""``med_langchain_memory.testing.aggregate`` 的离线单测（D44 聚合 + D45 总账基线 + D47 逐分片趋势）。
+"""``medmemory.testing.aggregate`` 的离线单测（D44 聚合 + D45 总账基线 + D47 逐分片趋势）。
 
 全部用例只依赖标准库与合成 JUnit XML，**不需要任何真实中间件、Docker 或网络**，
 因此这些用例在默认 ``pytest`` 下就会执行（不带 ``integration`` 标记）。
@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from med_langchain_memory.exceptions import ValidationError
-from med_langchain_memory.testing.aggregate import (
+from medmemory.exceptions import ValidationError
+from medmemory.testing.aggregate import (
     AGGREGATE_SUMMARY_NAME,
     ARTIFACT_PREFIX,
     BASELINE_LEDGER_DIR,
@@ -37,11 +37,11 @@ from med_langchain_memory.testing.aggregate import (
     snapshot_reports,
     verdict_exit_code,
 )
-from med_langchain_memory.testing.shards import shard_names
-from med_langchain_memory.testing.trend import JUNIT_REPORT_NAME, build_trend, parse_junit_xml
+from medmemory.testing.shards import shard_names
+from medmemory.testing.trend import JUNIT_REPORT_NAME, build_trend, parse_junit_xml
 
 #: 聚合模块的模块路径（子进程用例用它与真实 CLI 对齐）。
-AGGREGATE_MODULE = "med_langchain_memory.testing.aggregate"
+AGGREGATE_MODULE = "medmemory.testing.aggregate"
 
 #: 仓库根目录（子进程用例的 cwd 与 PYTHONPATH 基准）。
 PROJECT_ROOT = Path(__file__).resolve().parents[2]

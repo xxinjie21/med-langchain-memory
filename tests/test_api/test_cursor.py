@@ -1,6 +1,6 @@
 """消息游标分页工具单元测试（D32）。
 
-覆盖 :mod:`med_langchain_memory.api.cursor` 的全部公开函数：
+覆盖 :mod:`medmemory.api.cursor` 的全部公开函数：
 
 * :func:`encode_cursor` / :func:`decode_cursor` —— 往返一致、URL 安全无填充、
   以及空串 / 非 ASCII / 非法 base64 / 缺分隔符 / 时间戳非数字 / ID 非 UUID / 非正时间戳
@@ -16,7 +16,7 @@ import uuid
 import pytest
 from pydantic import ValidationError as PydanticValidationError
 
-from med_langchain_memory.api.cursor import (
+from medmemory.api.cursor import (
     DEFAULT_MESSAGE_PAGE_SIZE,
     MAX_MESSAGE_PAGE_SIZE,
     MessageCursor,
@@ -24,8 +24,8 @@ from med_langchain_memory.api.cursor import (
     encode_cursor,
     paginate,
 )
-from med_langchain_memory.domain.message import MedMessage, MessageRole
-from med_langchain_memory.exceptions import ValidationError
+from medmemory.domain.message import MedMessage, MessageRole
+from medmemory.exceptions import ValidationError
 
 
 def _message(index: int, *, created_at: int | None = None) -> MedMessage:

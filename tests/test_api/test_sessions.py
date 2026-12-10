@@ -20,16 +20,16 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError as PydanticValidationError
 from starlette.requests import Request
 
-from med_langchain_memory.api import (
+from medmemory.api import (
     SessionCreateRequest,
     SessionListResponse,
     SessionResponse,
     create_app,
     get_session_repository,
 )
-from med_langchain_memory.config import MedMemorySettings
-from med_langchain_memory.domain.session import SessionMeta, SessionStatus
-from med_langchain_memory.stores.session_repository import (
+from medmemory.config import MedMemorySettings
+from medmemory.domain.session import SessionMeta, SessionStatus
+from medmemory.stores.session_repository import (
     InMemorySessionRepository,
     SessionRepository,
 )
