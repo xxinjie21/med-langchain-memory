@@ -43,10 +43,10 @@ def new_message_id() -> str:
     ts = now_millis() & 0xFFFF_FFFF_FFFF
     rand = int.from_bytes(os.urandom(10), "big")
     value = ts << 80
-    value |= 0x7 << 76  # version 7
-    value |= ((rand >> 62) & 0xFFF) << 64  # rand_a (12 bit)
-    value |= 0b10 << 62  # variant
-    value |= rand & 0x3FFF_FFFF_FFFF_FFFF  # rand_b (62 bit)
+    value |= 0x7 << 76  # 版本号 7
+    value |= ((rand >> 62) & 0xFFF) << 64  # rand_a（12 位随机数）
+    value |= 0b10 << 62  # 变体位（RFC 4122）
+    value |= rand & 0x3FFF_FFFF_FFFF_FFFF  # rand_b（62 位随机数）
     return str(uuid.UUID(int=value))
 
 
