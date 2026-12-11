@@ -79,7 +79,11 @@ def _int_of(value: Any, keys: tuple[str, ...]) -> int | None:
 
 
 def _tokens(result: Any, args: tuple[Any, ...]) -> tuple[int, int]:
-    """从返回值/入参抽 token 数，抽不到按字符数粗估。"""
+    """从返回值/入参抽 token 数，抽不到按字符数粗估。
+
+    与 tcm-ehr 的 ``AiBillingReporter`` 口径一致：输入和输出各按字符数独立粗估，
+    不把全部字符算作输出 token，避免成本被高估。
+    """
     prompt_keys = ("promptTokens", "prompt_tokens", "inputTokens", "input_tokens")
     completion_keys = ("completionTokens", "completion_tokens", "outputTokens", "output_tokens")
     for source in (result, *args):
@@ -87,9 +91,10 @@ def _tokens(result: Any, args: tuple[Any, ...]) -> tuple[int, int]:
         completion = _int_of(source, completion_keys)
         if prompt is not None or completion is not None:
             return prompt or 0, completion or 0
-    # 粗估：入参 + 返回值字符数 / 1.5，输出侧兜底
-    chars = sum(len(str(a)) for a in args) + (len(str(result)) if result is not None else 0)
-    return 0, max(1, int(chars / _CHARS_PER_TOKEN))
+    # 粗估：入参和返回值各自按字符数 / 1.5，输出侧至少 1 token
+    prompt = max(1, int(sum(len(str(a)) for a in args) / _CHARS_PER_TOKEN))
+    completion = max(1, int(len(str(result)) / _CHARS_PER_TOKEN)) if result is not None else 1
+    return prompt, completion
 
 
 def _post_usage(
@@ -124,6 +129,17 @@ def _post_usage(
             response = client.post(url, json=payload, headers=headers)
             if response.status_code >= 400:
                 logger.warning("ai-billing 上报返回 HTTP %s: %s", response.status_code, response.text[:200])
+                return
+
+            # ai-billing 常用 HTTP 200 + success=false + errorMsg 返回业务拒绝；
+            # 不能只看 HTTP status 就打「成功」。
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
+            if isinstance(body, Mapping) and body.get("success") is False:
+                reason = body.get("errorMsg") or body.get("msg") or response.text[:200]
+                logger.warning("ai-billing 上报被拒绝 requestId=%s: %s", request_id, reason)
             else:
                 logger.debug("ai-billing 上报成功 requestId=%s", request_id)
     except Exception as exc:  # noqa: BLE001 - 旁路失败不影响业务
@@ -194,7 +210,9 @@ def observe(
                     # 2) 成本：异步上报（token 由业务返回值自动抽，或按字符粗估）
                     if url:
                         prompt, completion = _tokens(result, args)
-                        request_id = f"{feature}:{session_id}:{uuid.uuid4().hex[:12]}"
+                        # ai-billing ai_usage.request_id 为 varchar(64) + 唯一索引；
+                        # 不带 session_id（太长），feature 截断再加短 uuid，保证唯一且不超长。
+                        request_id = f"{feature[:20]}:{uuid.uuid4().hex[:12]}"
                         # 动态 token 优先（函数调用方可临时传），其次环境变量
                         token = kwargs.get("billing_token") or env_token
                         _REPORT_POOL.submit(

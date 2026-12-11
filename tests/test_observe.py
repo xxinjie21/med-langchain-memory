@@ -123,6 +123,41 @@ def test_observe_business_exception_still_logged_and_reported(monkeypatch):
     assert MessageRole.SYSTEM in roles
 
 
+def test_observe_http200_business_failure_is_not_logged_as_success(monkeypatch, caplog):
+    """ai-billing HTTP 200 + success=false：不能误报成功。"""
+    class RejectedResponse:
+        status_code = 200
+        text = '{"success": false, "errorMsg": "bad field"}'
+
+        def json(self):
+            return {"success": False, "errorMsg": "bad field"}
+
+    class RejectedClient(FakeClient):
+        def post(self, url, json, headers):
+            return RejectedResponse()
+
+    monkeypatch.setattr(_observe_module.httpx, "Client", RejectedClient)
+
+    import logging
+    caplog.set_level(logging.DEBUG, logger="medmemory.observe")
+
+    _observe_module._post_usage(
+        url="http://billing/api/usage/report",
+        token="",
+        request_id="rejected-1",
+        dept_id="cardiology",
+        patient_id="p",
+        feature="tcm-qc",
+        model="gpt-4o",
+        prompt_tokens=1,
+        completion_tokens=1,
+    )
+
+    messages = [r.getMessage() for r in caplog.records]
+    assert any("bad field" in m for m in messages)
+    assert not any("上报成功" in m for m in messages)
+
+
 def test_observe_report_failure_never_breaks_business(monkeypatch):
     """上报函数本身抛异常时，业务返回不受影响。"""
     def broken_post(*args, **kwargs):
@@ -144,3 +179,28 @@ def test_observe_requires_session_and_feature():
 
     with pytest.raises(ValueError, match="feature"):
         observe(session_id="s", feature="")
+
+
+def test_observe_token_fallback_estimates_both_directions(monkeypatch):
+    """无真实 token 时：prompt/completion 各自按字符数粗估，不只算输出。"""
+    monkeypatch.setattr(_observe_module.httpx, "Client", FakeClient)
+
+    @observe(**NS, feature="tcm-qc", model="gpt-4o",
+             billing_url="http://billing/api/usage/report")
+    def work(prompt: str, extra: str = "") -> str:
+        return "回答文本"
+
+    work("一千个汉字的问题……" * 80, extra="补充……" * 10)
+
+    import time
+    for _ in range(20):
+        if FakeClient.calls:
+            break
+        time.sleep(0.1)
+
+    assert len(FakeClient.calls) == 1
+    payload = FakeClient.calls[0]["json"]
+    # 约 80*10 + 10*2 + 4 字符，clamped >=1；prompt > 0 而不只是输出
+    assert payload["promptTokens"] > 0
+    assert payload["completionTokens"] >= 1
+    assert "cost" not in payload

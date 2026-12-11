@@ -49,3 +49,27 @@ $env:MED_MEMORY_IT_ELASTICSEARCH_URL = 'http://localhost:9200'
 - ES 索引用测试前缀，收尾删除
 
 所以不会污染业务数据。
+
+## AI-billing @observe live e2e
+
+`tests/test_observe_ai_billing_live.py` verifies medmemory `@observe` against a
+real ai-billing server + MySQL:
+
+1. memory dual-write (patient + assistant)
+2. ai-billing `ai_usage` report
+3. `ai_usage_daily` aggregation
+
+```powershell
+$env:MED_MEMORY_IT = '1'
+$env:AI_BILLING_REPORT_URL = 'http://localhost:8080/api/usage/report'
+$env:AI_BILLING_TOKEN = '<ai-billing login token>'
+$env:AI_BILLING_DB_URL = 'mysql+pymysql://root:123456@localhost:3306/ai_billing'
+
+.venv\Scripts\python.exe -m pytest tests/test_observe_ai_billing_live.py -m integration -q
+```
+
+The test uses a unique `feature`, sends `model=gpt-4o`,
+`promptTokens=1000`, `completionTokens=500`, verifies `deptId` / `userId` /
+`feature` / `model`, and cleans up the `ai_usage` + `ai_usage_daily` rows it
+creates. `request_id` is shortened to fit ai-billing `request_id varchar(64)`.
+Skipped unless `MED_MEMORY_IT=1` + `AI_BILLING_REPORT_URL` are set.
