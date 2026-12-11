@@ -8,6 +8,7 @@
 ``RunnableWithMessageHistory``。
 """
 
+from .integrations import MedMemoryContext, remember
 from .runnable import (
     MedRunnableWithMessageHistory,
     SessionNamespace,
@@ -18,9 +19,11 @@ from .runnable import (
 __version__ = "0.1.0"
 
 __all__ = [
+    "MedMemoryContext",
     "MedRunnableWithMessageHistory",
     "SessionNamespace",
     "TenantContext",
     "TenantGuard",
+    "remember",
     "__version__",
 ]

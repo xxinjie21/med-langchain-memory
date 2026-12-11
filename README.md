@@ -144,6 +144,35 @@ pip install "medmemory[dev]"           # 开发/测试全套（含测试替身�
 
 ## 快速开始
 
+### 最简接入：一行装饰器
+
+```python
+from medmemory import remember
+
+@remember(session_id="s-001", tenant_id="hospital-a",
+          dept_id="cardiology", patient_id="p-001")
+def diagnose(symptom: str) -> str:
+    return llm.chat(symptom)   # 入参自动记为患者消息，返回值记为助手消息
+```
+
+`@remember` 从函数入参/返回值里按约定键名（`question` / `symptom` / `answer` / `response` 等）
+自动抽取文本落库；读不到则返回原样字符。记忆写入失败只记日志，绝不影响业务返回。
+
+多轮对话用上下文管理器把多次发言归到同一会话：
+
+```python
+from medmemory import MedMemoryContext
+
+with MedMemoryContext(session_id="s-001", tenant_id="hospital-a") as memory:
+    memory.say_patient("最近头痛")
+    memory.say_assistant("建议测血压")
+    snapshot = memory.snapshot()
+```
+
+存储后端换成 Redis/MySQL/ES 只需加 `backend="redis"` 等参数（其余代码不变）。
+
+### 手动接入（完全控制）
+
 ```python
 from medmemory.stores import StoreFactory
 
