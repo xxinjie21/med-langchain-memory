@@ -30,7 +30,7 @@ dependencies = [
 redis = ["redis>=5.0,<6"]
 mysql = ["SQLAlchemy>=2.0,<3", "pymysql>=1.1"]
 es = ["elasticsearch>=8.0,<9"]
-api = ["fastapi>=0.110,<1"]
+api = ["fastapi>=0.110,<1", "uvicorn>=0.30"]
 mcp = ["mcp>=1.0"]
 token = ["tiktoken>=0.7"]
 dev = [
@@ -57,6 +57,7 @@ Repository = "https://github.com/xxinjie21/medmemory"
 
 [project.scripts]
 medmemory-mcp = "medmemory.mcp.server:main"
+medmemory-api = "medmemory.api.__main__:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/medmemory"]

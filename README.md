@@ -160,6 +160,29 @@ for msg in history.get_med_messages():  # 按时序读取
     print(msg.role.value, msg.content)
 ```
 
+### 启动 HTTP API / MCP 服务
+
+```bash
+pip install "medmemory[api,mcp]"
+
+python -m medmemory.api                 # 等价于 medmemory-api；默认 0.0.0.0:8000
+MED_MEMORY_HOST=127.0.0.1 MED_MEMORY_PORT=8765 python -m medmemory.api
+
+medmemory-mcp                           # MCP stdio 服务（remember/recall/forget/consolidate + session://memory 资源）
+```
+
+HTTP 端点（命名空间走查询参数 `tenant_id` / `dept_id`）：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/sessions` | 创建会话（`session_id` 可省略，服务端生成） |
+| GET | `/sessions` | 分页列出会话 |
+| POST | `/sessions/{id}/messages` | 批量追加消息（1..100 条） |
+| GET | `/sessions/{id}/messages` | 游标分页查询，`mask=true` 字段级脱敏 |
+| GET | `/health` | 健康检查 |
+
+启动后打开 `http://127.0.0.1:8000/docs` 查看 Swagger。
+
 LCEL 上下文工程（时序裁剪 → 摘要压缩 → Token 预算）：
 
 ```python
