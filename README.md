@@ -307,6 +307,9 @@ MED_MEMORY_IT=1 pytest -m integration                       # 只跑真实后端
 docker compose -f docker-compose.integration.yml down -v
 ```
 
+> **本机已有中间件容器时不必再起一套**：直接覆盖地址指向现有容器即可，
+> 见 [`docs/integration-tests.md`](./docs/integration-tests.md)（含 PowerShell 命令与最近一次 83 passed 的结果）。
+
 | 项 | 说明 |
 |---|---|
 | 服务地址 | 默认 `redis://localhost:16379/15` · `mysql+pymysql://root:med@localhost:13306/med_memory` · `http://localhost:19200` · `redis://localhost:17001/0`（集群种子节点） |
