@@ -14,6 +14,17 @@ from medmemory.stores.base import MedChatMessageHistory
 #: 会话存储工厂：session_id -> 共享同一底层存储的会话句柄。
 HistoryFactory = Callable[[str], MedChatMessageHistory]
 
+#: 快照中单条消息内容的最大展示长度，超出部分用省略号截断。
+SNAPSHOT_PREVIEW_CHARS = 80
+
+
+def _summarise_content(content: str) -> str:
+    """截断消息正文，避免快照随消息变长而无限膨胀。"""
+    text = content.strip()
+    if len(text) <= SNAPSHOT_PREVIEW_CHARS:
+        return text
+    return text[:SNAPSHOT_PREVIEW_CHARS] + "…"
+
 
 class MemoryTools:
     """记忆工具集合：每次调用通过工厂拿一个会话存储。
@@ -147,4 +158,37 @@ class MemoryTools:
             "total_chars": sum(len(message.content) for message in messages),
             "first_message_id": messages[0].message_id if messages else None,
             "last_message_id": messages[-1].message_id if messages else None,
+        }
+
+    def snapshot(self, session_id: str, limit: int = 5) -> dict[str, object]:
+        """生成会话的结构化记忆快照（供 MCP resource 读取）。
+
+        参数:
+            session_id: 会话 ID。
+            limit: 最近消息条数，必须是正整数。
+
+        返回:
+            会话命名空间（``session_id`` / ``tenant_id`` / ``dept_id`` / ``patient_id``）、
+            消息总数，以及最近 ``limit`` 条消息的 ``role`` 与截断后的 ``content``。
+
+        异常:
+            ValueError: 会话 ID 为空或 ``limit`` 非正时。
+        """
+        if limit <= 0:
+            raise ValueError("limit must be a positive integer")
+        history = self._history(session_id)
+        messages = history.get_med_messages()
+        return {
+            "session_id": history.session_id,
+            "tenant_id": history.tenant_id,
+            "dept_id": history.dept_id,
+            "patient_id": history.patient_id,
+            "message_count": len(messages),
+            "recent_messages": [
+                {
+                    "role": message.role.value,
+                    "content": _summarise_content(message.content),
+                }
+                for message in messages[-limit:]
+            ],
         }

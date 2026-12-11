@@ -6,6 +6,7 @@
 直接对注解做 ``issubclass``，字符串注解会抛 ``TypeError``。
 """
 
+import json
 import os
 from collections.abc import Callable
 
@@ -23,7 +24,8 @@ def build_server(history_factory: Callable[[str], MedChatMessageHistory]) -> Fas
         history_factory: 会话存储工厂。
 
     返回:
-        已注册 remember / recall / forget / consolidate 四个工具的实例。
+        已注册 remember / recall / forget / consolidate 四个工具，
+        以及 ``session://memory/{session_id}`` 记忆快照资源的实例。
     """
     server = FastMCP("medmemory")
     tools = MemoryTools(history_factory)
@@ -47,6 +49,16 @@ def build_server(history_factory: Callable[[str], MedChatMessageHistory]) -> Fas
     def consolidate(session_id: str) -> dict[str, object]:
         """生成会话的结构化摘要。"""
         return tools.consolidate(session_id)
+
+    @server.resource(
+        "session://memory/{session_id}",
+        name="memory_snapshot",
+        description="会话记忆快照（JSON）：命名空间、消息总数与最近消息摘要。",
+        mime_type="application/json",
+    )
+    def memory_snapshot(session_id: str) -> str:
+        """读取会话记忆快照，返回 JSON 文本。"""
+        return json.dumps(tools.snapshot(session_id), ensure_ascii=False)
 
     return server
 
