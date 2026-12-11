@@ -1,13 +1,17 @@
-"""MCP server 冒烟测试：工具已注册，不真正启动 stdio。"""
+"""MCP server 冒烟测试：工具与资源已注册，不真正启动 stdio。"""
 
 from __future__ import annotations
 
 import asyncio
+import json
+import uuid
 
 from medmemory.mcp.server import build_server
+from medmemory.mcp.tools import MemoryTools
 from medmemory.stores.memory_store import InMemoryMedHistory
 
 EXPECTED_TOOLS = {"remember", "recall", "forget", "consolidate"}
+EXPECTED_RESOURCE_TEMPLATES = {"session://memory/{session_id}"}
 
 
 def _factory(session_id: str) -> InMemoryMedHistory:
@@ -22,3 +26,25 @@ def test_build_server_registers_the_memory_tools() -> None:
     tools = asyncio.run(server.list_tools())
 
     assert {tool.name for tool in tools} == EXPECTED_TOOLS
+
+
+def test_build_server_registers_the_memory_resource() -> None:
+    server = build_server(_factory)
+
+    templates = asyncio.run(server.list_resource_templates())
+
+    assert {template.uriTemplate for template in templates} == EXPECTED_RESOURCE_TEMPLATES
+
+
+def test_memory_resource_returns_snapshot_json() -> None:
+    server = build_server(_factory)
+    session_id = f"snapshot-{uuid.uuid4().hex[:8]}"
+    MemoryTools(_factory).remember(session_id, "头晕三天", role="patient")
+
+    contents = asyncio.run(server.read_resource(f"session://memory/{session_id}"))
+
+    payload = json.loads(contents[0].content)
+    assert payload["session_id"] == session_id
+    assert payload["tenant_id"] == "hosp-a"
+    assert payload["message_count"] == 1
+    assert payload["recent_messages"] == [{"role": "patient", "content": "头晕三天"}]

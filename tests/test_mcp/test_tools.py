@@ -1,12 +1,14 @@
-"""MCP 工具层测试：用内存存储验证 remember / recall / forget / consolidate。"""
+"""MCP 工具层测试：用内存存储验证 remember / recall / forget / consolidate / snapshot。"""
 
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
+from typing import cast
 
 import pytest
 
-from medmemory.mcp.tools import MemoryTools
+from medmemory.mcp.tools import SNAPSHOT_PREVIEW_CHARS, MemoryTools
 from medmemory.stores.memory_store import InMemoryMedHistory
 
 TENANT = "hosp-a"
@@ -90,3 +92,85 @@ def test_consolidate_empty_session(tools: MemoryTools) -> None:
     assert summary["message_count"] == 0
     assert summary["first_message_id"] is None
     assert summary["last_message_id"] is None
+
+
+def test_snapshot_empty_session(tools: MemoryTools) -> None:
+    snapshot = tools.snapshot("empty")
+
+    assert snapshot["session_id"] == "empty"
+    assert snapshot["tenant_id"]
+    assert snapshot["dept_id"] == DEPT
+    assert snapshot["patient_id"] == PATIENT
+    assert snapshot["message_count"] == 0
+    assert snapshot["recent_messages"] == []
+
+
+def test_snapshot_keeps_namespace_and_recent_roles(tools: MemoryTools) -> None:
+    for role, content in (
+        ("patient", "头晕三天"),
+        ("doctor", "血压偏高"),
+        ("assistant", "建议休息"),
+        ("system", "提示"),
+    ):
+        tools.remember("s-1", content, role=role)
+
+    snapshot = tools.snapshot("s-1", limit=3)
+
+    assert snapshot["session_id"] == "s-1"
+    assert snapshot["dept_id"] == DEPT
+    assert snapshot["patient_id"] == PATIENT
+    assert snapshot["message_count"] == 4
+    recent = cast(list[dict[str, str]], snapshot["recent_messages"])
+    assert [m["role"] for m in recent] == ["doctor", "assistant", "system"]
+
+
+def test_snapshot_truncates_long_content(tools: MemoryTools) -> None:
+    tools.remember("s-1", "长" * 200)
+
+    snapshot = tools.snapshot("s-1")
+    recent = cast(list[dict[str, str]], snapshot["recent_messages"])
+    content = recent[0]["content"]
+
+    assert len(content) == SNAPSHOT_PREVIEW_CHARS + 1
+    assert content.endswith("…")
+
+
+def test_snapshot_rejects_non_positive_limit(tools: MemoryTools) -> None:
+    with pytest.raises(ValueError, match="limit"):
+        tools.snapshot("s-1", limit=0)
+
+
+def test_snapshot_is_isolated_between_tenants() -> None:
+    """同一 session_id 在不同租户下必须是互不可见的独立快照。"""
+    tenant_a = f"hosp-a-{uuid.uuid4().hex[:8]}"
+    tenant_b = f"hosp-b-{uuid.uuid4().hex[:8]}"
+    stores: dict[tuple[str, str], InMemoryMedHistory] = {}
+
+    def factory_for(tenant: str) -> Callable[[str], InMemoryMedHistory]:
+        def factory(session_id: str) -> InMemoryMedHistory:
+            return stores.setdefault(
+                (tenant, session_id),
+                InMemoryMedHistory(
+                    session_id=session_id,
+                    tenant_id=tenant,
+                    dept_id=DEPT,
+                    patient_id=PATIENT,
+                ),
+            )
+
+        return factory
+
+    tools_a = MemoryTools(factory_for(tenant_a))
+    tools_b = MemoryTools(factory_for(tenant_b))
+    tools_a.remember("s-1", "A 的消息")
+    tools_b.remember("s-1", "B 的消息")
+
+    snapshot_a = tools_a.snapshot("s-1")
+    snapshot_b = tools_b.snapshot("s-1")
+
+    assert snapshot_a["tenant_id"] == tenant_a
+    assert snapshot_b["tenant_id"] == tenant_b
+    recent_a = cast(list[dict[str, str]], snapshot_a["recent_messages"])
+    recent_b = cast(list[dict[str, str]], snapshot_b["recent_messages"])
+    assert [m["content"] for m in recent_a] == ["A 的消息"]
+    assert [m["content"] for m in recent_b] == ["B 的消息"]
