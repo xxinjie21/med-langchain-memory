@@ -881,4 +881,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":  # pragma: no cover
+    # Windows 中文控制台默认编码是 GBK，渲染结果里的 ⚠ 等符号会触发
+    # UnicodeEncodeError 直接崩掉 CLI。把标准输出切到与父进程解码相同的
+    # locale 编码（Windows: GBK / Linux: UTF-8），并允许替换无法编码的字符，
+    # 保证 subprocess capture_output 的父进程能完整解码。
+    import locale
+
+    encoding = locale.getpreferredencoding(False)
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding=encoding, errors="replace")
     raise SystemExit(main())

@@ -38,6 +38,12 @@ LLM 本身无状态，对话的「记忆」必须由外部存储承担。本库�
 │  ├─ session_guards.py 会话守卫（存在 / 可见 / 活跃）                     │
 │  └─ routers/     health · sessions · messages · admin                  │
 ├──────────────────────────────────────────────────────────────────────┤
+│  mcp/            MCP 协议接入层（可选依赖 mcp，stdio 传输）              │
+│  ├─ server.py     FastMCP 装配：用户/科室作用域绑定 env，4 个工具 + 资源      │
+│  ├─ tools.py      与协议无关的记忆工具：remember / recall / forget /       │
+│  │                consolidate / snapshot（可用内存存储完整单测）           │
+│  └─ __main__.py    python -m medmemory.mcp                               │
+├──────────────────────────────────────────────────────────────────────┤
 │  runnable/       LCEL 上下文工程层                                     │
 │  ├─ med_history_runnable.py  MedRunnableWithMessageHistory             │
 │  ├─ tenant.py    租户/科室命名空间隔离与越权守卫                         │
@@ -85,6 +91,9 @@ LLM 本身无状态，对话的「记忆」必须由外部存储承担。本库�
 ### 2.1 依赖方向
 
 `api → runnable → lifecycle → stores → serde → domain`
+
+* `mcp` 与 `api` 并列，是**可选依赖层**（只依赖 `domain` / `stores`），
+  通过 stdio 暴露记忆能力，不被其它层引用。
 
 * `domain` / `serde` 为叶子层，无内部依赖；
 * 下层不得反向 import 上层（如 `stores` 不得引用 `api`）；
