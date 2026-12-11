@@ -212,6 +212,35 @@ uvicorn medmemory.api.app:create_app --factory
 
 ---
 
+## MCP 集成
+
+安装可选依赖后，可把记忆能力作为 MCP server 暴露给任意 MCP 客户端（stdio）：
+
+```bash
+pip install "medmemory[mcp]"
+python -m medmemory.mcp.server
+```
+
+命名空间由 `MEDMEMORY_TENANT_ID` / `MEDMEMORY_DEPT_ID` / `MEDMEMORY_PATIENT_ID` 指定，
+存储后端由 `MEDMEMORY_BACKEND` 指定（默认 `memory`）。
+
+**工具**
+
+| 名称 | 说明 |
+|---|---|
+| `remember` | 写入一条医疗消息（`session_id` / `content` / `role`） |
+| `recall` | 读取会话最近的消息（可选 `limit`） |
+| `forget` | 清空会话消息 |
+| `consolidate` | 生成结构化摘要（条数、角色分布、总字符数） |
+
+**资源**
+
+| URI | 说明 |
+|---|---|
+| `session://memory/{session_id}` | 会话记忆快照（JSON）：会话命名空间、消息总数，以及最近 5 条消息的角色与内容摘要（单条正文超过 80 字符时截断） |
+
+---
+
 ## 统一存储对接规范（与 springai-med-qa 互通）
 
 为保证异构系统数据互通，两仓库严格遵循同一套规范（完整版见 [docs/storage-spec.md](./docs/storage-spec.md)）：
