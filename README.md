@@ -171,6 +171,37 @@ with MedMemoryContext(session_id="s-001", tenant_id="hospital-a") as memory:
 
 存储后端换成 Redis/MySQL/ES 只需加 `backend="redis"` 等参数（其余代码不变）。
 
+### 王炸：一次接入，记忆 + 成本双写（`@observe`）
+
+前面两种只解决记忆。加上 `@observe`，**同一个装饰器同时把对话写进 medmemory、把 token/成本上报 ai-billing**——
+业务侧从"写两套代码"降到"加一行注解"：
+
+```python
+from medmemory import observe
+
+@observe(
+    session_id="s-001", tenant_id="hospital-a", dept_id="cardiology",
+    patient_id="p-001", feature="tcm-qc", model="gpt-4o",
+    # 地址也支持环境变量 AI_BILLING_REPORT_URL / AI_BILLING_TOKEN
+    billing_url="http://localhost:8080/api/usage/report",
+)
+def diagnose(symptom: str) -> str:
+    return llm.chat(symptom)
+```
+
+一次调用自动完成：
+
+1. 入参 `symptom` → medmemory 的 `patient` 消息
+2. 返回答案 → medmemory 的 `assistant` 消息
+3. 异常 → medmemory 的 `system` 消息（复盘用）
+4. 从返回值读 `promptTokens`/`completionTokens`（读不到按字符粗估）→ 异步 POST 到 ai-billing 的 `/api/usage/report`，
+   **cost 不传**，由 ai-billing 按模型单价服务端计算
+
+铁律：观测失败只记 WARN，绝不影响业务返回值——和 ai-billing 的 `@AiMetered` 一致。
+异步上报走独立 daemon 线程池，不阻塞业务线程。
+
+This is 「项目互相消费」的第一次落地：medmemory 的产物（对话）与 ai-billing 的产物（成本）由同一个接入点产生，不再需要业务侧 glue code。
+
 ### 手动接入（完全控制）
 
 ```python

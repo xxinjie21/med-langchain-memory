@@ -9,6 +9,7 @@
 """
 
 from .integrations import MedMemoryContext, remember
+from .observe import observe
 from .runnable import (
     MedRunnableWithMessageHistory,
     SessionNamespace,
@@ -25,5 +26,6 @@ __all__ = [
     "TenantContext",
     "TenantGuard",
     "remember",
+    "observe",
     "__version__",
 ]
