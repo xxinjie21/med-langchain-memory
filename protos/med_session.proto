@@ -1,15 +1,12 @@
 // med_session.proto
 //
-// Cross-language serialization schema for medmemory.
-// This file is the single source of truth for every downstream service
-// (any language) that reads or writes medical chat sessions.
+// medmemory 跨语言序列化协议：本文件是所有读写病历会话的下游服务的唯一真源。
 //
-// Storage rules (see docs/storage-spec.md):
-//   - All persisted payloads MUST be protobuf binary. JSON is forbidden
-//     at the storage layer (API DTOs excluded).
-//   - Field numbers are frozen once released; never reuse or renumber.
+// 存储约束（见 docs/storage-spec.md）：
+//   - 持久化载荷必须是 protobuf 二进制；存储层禁止 JSON（API DTO 除外）。
+//   - 字段号发布后即冻结；禁止复用或改号，否则旧数据会被错误解读。
 //
-// Compile: python scripts/gen_proto.py
+// 编译方式：python scripts/gen_proto.py
 
 syntax = "proto3";
 
@@ -19,10 +16,9 @@ option java_package = "com.medlangchain.memory.proto.v1";
 option java_multiple_files = true;
 option go_package = "github.com/xxinjie21/medmemory/gen/go/medsessionv1";
 
-// Role of the message sender. Values are aligned with the Python
-// domain enum MessageRole (patient / doctor / assistant / system).
+// 消息发送方角色；取值与 Python 领域枚举 MessageRole 对齐（patient / doctor / assistant / system）。
 enum MessageRole {
-  // Unknown / unset. Required proto3 zero value; never persist it.
+  // 未知 / 未设置：proto3 要求的零值；禁止落库。
   MESSAGE_ROLE_UNSPECIFIED = 0;
   MESSAGE_ROLE_PATIENT = 1;
   MESSAGE_ROLE_DOCTOR = 2;
@@ -30,12 +26,11 @@ enum MessageRole {
   MESSAGE_ROLE_SYSTEM = 4;
 }
 
-// Lifecycle status of a consultation session. Aligned with the Python
-// domain enum SessionStatus and its state machine:
+// 会诊会话生命周期状态；与 Python 领域枚举 SessionStatus 及其状态机一致：
 //   ACTIVE -> CLOSED | ARCHIVED
 //   CLOSED -> ACTIVE | ARCHIVED
 //   ARCHIVED -> DELETED
-//   DELETED is terminal.
+//   DELETED 为终态，禁止再从 DELETED 迁回。
 enum SessionStatus {
   SESSION_STATUS_UNSPECIFIED = 0;
   SESSION_STATUS_ACTIVE = 1;
@@ -44,62 +39,61 @@ enum SessionStatus {
   SESSION_STATUS_DELETED = 4;
 }
 
-// A single message inside a doctor-patient consultation session.
+// 医患会话中的单条消息。
 message MedMessage {
-  // UUIDv7 string, time-ordered (RFC 9562).
+  // UUIDv7 字符串，按时间有序（RFC 9562）。
   string message_id = 1;
-  // Session this message belongs to.
+  // 所属会话 ID。
   string session_id = 2;
-  // Hospital / organization tenant id.
+  // 医院 / 机构租户 ID。
   string tenant_id = 3;
-  // Department id inside the tenant.
+  // 租户内科室 ID。
   string dept_id = 4;
-  // Patient id (stored masked when privacy rules apply).
+  // 患者 ID（命中脱敏规则时以脱敏值落库）。
   string patient_id = 5;
-  // Sender role.
+  // 发送方角色。
   MessageRole role = 6;
-  // Message body. May be field-level masked before persisting.
+  // 消息正文；落库前可按字段脱敏。
   string content = 7;
-  // Token count of content (0 when not computed).
+  // 正文 token 数（未计算时为 0）。
   int32 token_count = 8;
-  // Whether content has been masked by the privacy engine.
+  // 正文是否已被脱敏引擎处理。
   bool masked = 9;
-  // Creation time, epoch milliseconds UTC.
+  // 创建时间，UTC epoch 毫秒。
   int64 created_at = 10;
-  // Extension labels (small, string-only).
+  // 扩展标签（数量小、仅字符串）。
   map<string, string> metadata = 11;
 }
 
-// Metadata of one consultation session.
+// 单次会诊会话元数据。
 message SessionMeta {
   string session_id = 1;
   string tenant_id = 2;
   string dept_id = 3;
   string patient_id = 4;
   SessionStatus status = 5;
-  // Number of messages persisted in this session.
+  // 已持久化的消息条数。
   int32 message_count = 6;
-  // Creation time, epoch milliseconds UTC.
+  // 创建时间，UTC epoch 毫秒。
   int64 created_at = 7;
-  // Last update time, epoch milliseconds UTC.
+  // 最后更新时间，UTC epoch 毫秒。
   int64 updated_at = 8;
   map<string, string> metadata = 9;
 }
 
-// Ordered batch of messages for one session. Used by bulk writes,
-// cross-store migration and archive payloads.
+// 单会话的有序消息批次；用于批量写入、跨存储迁移与归档载荷。
 message MedMessageBatch {
   string session_id = 1;
   repeated MedMessage messages = 2;
 }
 
-// Full session snapshot: meta + all messages. Used by snapshot
-// export/import (lifecycle/snapshot.py) with an external checksum.
+// 完整会话快照：元数据 + 全部消息；用于 lifecycle/snapshot.py 的导入/导出，
+// 校验和由外部携带。
 message SessionSnapshot {
   SessionMeta meta = 1;
   repeated MedMessage messages = 2;
-  // Snapshot creation time, epoch milliseconds UTC.
+  // 快照生成时间，UTC epoch 毫秒。
   int64 snapshot_at = 3;
-  // Schema version of this snapshot payload, e.g. "1".
+  // 快照载荷的 schema 版本，例如 "1"。
   string schema_version = 4;
 }

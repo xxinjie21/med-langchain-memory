@@ -1,15 +1,14 @@
-"""Live e2e: medmemory @observe -> real ai-billing -> MySQL aggregation.
+"""真机端到端：medmemory @observe -> 真实 ai-billing -> MySQL 聚合。
 
-Skipped unless MED_MEMORY_IT=1 + AI_BILLING_REPORT_URL are set.
-Requires a running ai-billing server and its MySQL schema.
+仅当 MED_MEMORY_IT=1 且设置 AI_BILLING_REPORT_URL 时运行；
+需要 ai-billing 服务在线且其 MySQL 表结构已就绪。
 
-Env:
-  AI_BILLING_TOKEN       - ai-billing login token
-  AI_BILLING_DB_URL      - SQLAlchemy URL, default mysql+pymysql://root:123456@localhost:3306/ai_billing
+环境变量：
+  AI_BILLING_TOKEN       - ai-billing 登录 token
+  AI_BILLING_DB_URL      - SQLAlchemy URL，默认 mysql+pymysql://root:123456@localhost:3306/ai_billing
 
-The test uses a unique feature name and cleans up the ai_usage row it creates
-plus the matching ai_usage_daily row; it does not verify pricing math itself,
-only that medmemory reports correctly and ai-billing records + aggregates.
+用例使用唯一 feature 名，并在收尾删除自己创建的 ai_usage 与 ai_usage_daily 行；
+不校验计费金额算法，只验证 medmemory 上报正确、ai-billing 能落库并聚合。
 """
 
 from __future__ import annotations
@@ -68,10 +67,10 @@ def test_observe_real_ai_billing_e2e() -> None:
             "completionTokens": 500,
         }
 
-    result = diagnose("头晕头痛")  # patient symptom; memory content not asserted strictly
+    result = diagnose("头晕头痛")  # 患者症状；不严格断言记忆正文
     assert result["answer"] == "observation recorded"
 
-    # 1) memory dual-write
+    # 1) 记忆双写
     memory = _history("memory", session_id, tenant_id, dept_id, patient_id)
     roles = [m.role for m in memory.get_med_messages()]
     assert MessageRole.PATIENT in roles

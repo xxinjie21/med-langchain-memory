@@ -1,12 +1,12 @@
-"""Plug-and-play integration layer (@remember / MedMemoryContext) behavior tests.
+"""开箱即用集成层（@remember / MedMemoryContext）行为测试。
 
-Three invariants (same as ai-billing's @AiMetered):
-1. the business function's return value is unchanged;
-2. args and result are persisted as patient / assistant messages;
-3. a memory-write failure never affects the business call (including business exceptions).
+三条不变量（与 ai-billing 的 @AiMetered 一致）：
+1. 业务函数返回值不变；
+2. 入参与结果分别落为用户 / 助手消息；
+3. 记忆写入失败不影响业务调用（业务异常同样原样抛出）。
 
-Use ASCII payloads on purpose: this repo's test sources are GBK-encoded on Windows,
-and non-ASCII literals would be decoded differently by Python on some machines.
+测试载荷统一用 ASCII：仓库源码已是 UTF-8，这里只为避免终端默认编码差异
+干扰日志与断言输出。
 """
 
 from __future__ import annotations

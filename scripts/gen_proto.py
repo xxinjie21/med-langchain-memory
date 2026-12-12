@@ -1,10 +1,9 @@
-"""Compile protos/med_session.proto into Python modules.
+"""把 protos/med_session.proto 编译成 Python 模块。
 
-Equivalent of ``make proto`` but portable (Windows/Linux/macOS).
-Generated files are written to ``src/medmemory/serde/``
-and are committed to the repository, so end users never need protoc.
+等价于 ``make proto``，但不依赖 make，可在 Windows/Linux/macOS 直接运行。
+生成文件提交进仓库，因此最终用户无需安装 protoc。
 
-Usage:
+用法：
     python scripts/gen_proto.py
 """
 
@@ -20,7 +19,7 @@ OUT_DIR = ROOT / "src" / "medmemory" / "serde"
 
 
 def main() -> int:
-    """Run protoc via grpcio-tools and report generated files."""
+    """调用 grpcio-tools 中的 protoc 并报告生成的文件。"""
     try:
         from grpc_tools import protoc
     except ImportError:
