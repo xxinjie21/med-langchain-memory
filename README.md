@@ -572,6 +572,62 @@ tools.consolidate("s-1")  # 真正写入摘要 + 反思
 
 ---
 
+## 记忆评测（LongMemEval 式基准 + 医疗记忆集）
+
+`scripts/memory_eval.py` 在自建的小型医疗记忆集上对比四种召回模式，全部为**合成数据**
+（虚构患者与对话），不含真实患者信息，也不需要任何中间件或模型服务。
+
+**数据集**：`scripts/data/medical_memory_eval.jsonl`，每行一个场景（12 个场景 / 96 条
+记忆 / 25 个带标注问题），覆盖高血压、糖尿病、药物过敏、抗凝、孕期、术后、小儿发热、
+中医辨证、慢性肾病、哮喘、抑郁随访与痛风。字段：
+
+| 字段 | 说明 |
+| --- | --- |
+| `scenario_id` / `description` | 场景标识与说明 |
+| `memories[].id` / `content` | 场景内唯一的记忆 ID 与合成医疗文本 |
+| `memories[].entities` / `topic` | 实体标签与冲突主题（与召回 / 冲突消解共用约定） |
+| `memories[].memory_type` | `working` / `semantic` / `episodic` / `procedural` |
+| `memories[].created_at` | 场景内 1 起的时序序号；落库时映射为固定 epoch 毫秒 |
+| `questions[].query` / `entities` | 查询文本与查询实体 |
+| `questions[].memory_types` | 类型标注；只有「混合 + 类型过滤」模式使用 |
+| `questions[].relevant` | 人工标注的应召回记忆 ID（证据集合） |
+
+**四种模式**：时序召回（仅新近度，基线）· 混合召回（关键词 + 实体 + 新近度 RRF）·
+混合 + 类型过滤（召回前按标注类型筛选）· 混合 + 冲突消解（召回前按有效期 / 取代关系
+只保留有效记忆）。会话装配走真实的内存存储与 `MemoryTools.recall` 读路径。
+
+**指标**（`k` 默认 3）：
+
+| 指标 | 定义 |
+| --- | --- |
+| `recall@k` | 前 k 个结果命中的标注记忆占全部标注记忆的比例 |
+| `MRR` | 第一个标注记忆排名的倒数 |
+| `nDCG@k` | 二元相关性下的归一化折损累计增益（`medmemory.retrieval.ndcg_at_k`） |
+| `evidence coverage@k` | 前 k 个结果覆盖标注证据的比例（默认 k=5） |
+
+> **关于「答案忠实度」**：本仓库不调用真实 LLM，无法评测生成答案是否忠于证据。
+> `evidence coverage` 是它的**可评估替代口径**——只回答「召回的证据有没有覆盖标注
+> 证据」，**不是**语义忠实度，也不评价答案正确性或幻觉。
+
+```bash
+python scripts/memory_eval.py                       # 指标表格
+python scripts/memory_eval.py --json report.json    # 另存完整 JSON 报告（含逐题明细）
+python scripts/memory_eval.py --check               # 回归门禁，不达标退出码 1
+```
+
+**门禁阈值**（`--check`，k=3、证据预算=5；按当前数据集实测值留约 0.02~0.05 回归余量）：
+
+| 模式 | recall@3 | MRR | nDCG@3 | evidence coverage@5 |
+| --- | --- | --- | --- | --- |
+| 混合召回 | ≥ 0.90 | ≥ 0.88 | ≥ 0.87 | ≥ 0.92 |
+| 混合 + 类型过滤 | ≥ 0.97 | ≥ 0.95 | ≥ 0.95 | ≥ 0.97 |
+| 混合 + 冲突消解 | ≥ 0.90 | ≥ 0.89 | ≥ 0.88 | ≥ 0.92 |
+
+另外要求混合召回的 MRR 与 nDCG 都**严格高于**时序基线。改动召回、类型过滤或冲突消解
+逻辑后跑一次 `--check`，低于阈值即视为回归。
+
+---
+
 ## 统一存储对接规范（与 springai-med-qa 互通）
 
 为保证异构系统数据互通，两仓库严格遵循同一套规范（完整版见 [docs/storage-spec.md](./docs/storage-spec.md)）：

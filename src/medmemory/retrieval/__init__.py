@@ -27,6 +27,7 @@ from .evaluation import (
     RankingMetrics,
     evaluate_ranking,
     mean_metrics,
+    ndcg_at_k,
     recall_at_k,
     reciprocal_rank,
 )
@@ -59,6 +60,7 @@ __all__ = [
     "default_channels",
     "evaluate_ranking",
     "mean_metrics",
+    "ndcg_at_k",
     "recall_at_k",
     "reciprocal_rank",
     "reciprocal_rank_fusion",
