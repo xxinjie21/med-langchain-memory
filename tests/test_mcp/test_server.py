@@ -36,6 +36,27 @@ def test_build_server_registers_the_memory_resource() -> None:
     assert {template.uriTemplate for template in templates} == EXPECTED_RESOURCE_TEMPLATES
 
 
+def test_remember_and_recall_expose_memory_types() -> None:
+    """工具签名透传 memory_type / memory_types：写入标记类型，召回按类型过滤。"""
+    server = build_server(_factory)
+    session_id = f"types-{uuid.uuid4().hex[:8]}"
+    asyncio.run(
+        server.call_tool(
+            "remember",
+            {"session_id": session_id, "content": "高血压病史", "memory_type": "semantic"},
+        )
+    )
+    asyncio.run(server.call_tool("remember", {"session_id": session_id, "content": "头晕三天"}))
+
+    contents = asyncio.run(
+        server.call_tool("recall", {"session_id": session_id, "memory_types": "semantic"})
+    )
+
+    # 列表结果的每个元素各是一条 TextContent（JSON 文本）。
+    payload = [json.loads(item.text) for item in contents]
+    assert [item["content"] for item in payload] == ["高血压病史"]
+
+
 def test_memory_resource_returns_snapshot_json() -> None:
     server = build_server(_factory)
     session_id = f"snapshot-{uuid.uuid4().hex[:8]}"

@@ -36,6 +36,7 @@
 | 上下文工程 | 时序窗口裁剪 → LLM 摘要压缩 → Token 预算裁剪，三级可组合流水线 |
 | 混合召回 | 向量 / BM25 关键词 / 实体 / 新近度多通道排序，RRF 融合；默认关闭，通道失败自动跳过 |
 | 冲突消解 | 记忆带 `valid_from` / `valid_to` 与失效标记；同主题/同实体冲突时保留历史、默认只召回有效条目；默认关闭 |
+| 记忆类型 | 工作 / 语义 / 情景 / 程序性四类标签随消息落库；召回可按类型多选过滤（先过滤再截断 / 融合），未标记的条目按情景记忆处理 |
 | 并发与可用性 | Redis 分布式会话锁（看门狗续期 + 本地降级）、主备降级 + 熔断器 |
 | 隐私合规 | 字段级正则脱敏（手机号 / 身份证 / 病历号 / 床号），策略可按租户组合 |
 | API 层 | FastAPI 会话/消息/管理端点、API Key 鉴权 + 科室 scope 校验、统一异常与请求日志 |
@@ -111,7 +112,7 @@ domain/     MedMessage · SessionMeta · AuditEvent
 
 ```
 src/medmemory/
-├── domain/        # 领域模型：MedMessage、SessionMeta（Pydantic 强类型实体）
+├── domain/        # 领域模型：MedMessage、SessionMeta，以及有效期 / 记忆类型等记忆语义
 ├── serde/         # 序列化层：Protobuf 编解码（med_session_pb2）、统一序列化接口
 ├── stores/        # 存储适配器：内存 / 文件 / Redis / MySQL / ES，统一接口 + 工厂注册
 ├── lifecycle/     # 会话生命周期：TTL 归档、快照备份、跨存储迁移、合规保留
@@ -361,8 +362,8 @@ python -m medmemory.mcp.server
 
 | 名称 | 说明 |
 |---|---|
-| `remember` | 写入一条医疗消息（`session_id` / `content` / `role`） |
-| `recall` | 读取会话消息；给出 `query`（可选 `entities`）且启用混合召回时按相关度返回，否则返回最近 `limit` 条 |
+| `remember` | 写入一条医疗消息（`session_id` / `content` / `role` / 可选 `memory_type`） |
+| `recall` | 读取会话消息；给出 `query`（可选 `entities`）且启用混合召回时按相关度返回，否则返回最近 `limit` 条；`memory_types` 可按类型多选过滤 |
 | `forget` | 清空会话消息 |
 | `consolidate` | 生成结构化摘要（条数、角色分布、总字符数） |
 
@@ -455,6 +456,40 @@ tools.recall("s-1")  # 只返回 120/80；150/95 仍在历史里
 
 底层过滤入口是 `MedChatMessageHistory.get_effective_med_messages(
 include_invalidated=False, now_ms=None)`，自定义读写路径可直接复用。
+
+---
+
+## 记忆类型（工作 / 语义 / 情景 / 程序性）
+
+记忆可带一个可选的 `memory_type` 标签，落在 `MedMessage.metadata` 里，经 protobuf
+序列化，六种存储后端行为一致：
+
+| 类型 | 取值 | 典型用途 |
+|---|---|---|
+| 工作记忆 | `working` | 当前任务内的临时状态（待办、当前问诊焦点） |
+| 语义记忆 | `semantic` | 稳定事实与知识（诊断、过敏史、用药禁忌） |
+| 情景记忆 | `episodic` | 按时间发生的具体事件（某次问诊、某条主诉） |
+| 程序性记忆 | `procedural` | 做法与流程（复诊流程、检查开单习惯） |
+
+未写 `memory_type` 的条目（包括历史数据）按默认类型 **`episodic`** 处理：会话消息
+本身就是按时间发生的情景记忆，因此默认值不改变既有召回结果。
+
+```python
+tools.remember("s-1", "患者对青霉素过敏", memory_type="semantic")
+tools.remember("s-1", "头晕三天", memory_type="episodic")
+
+tools.recall("s-1", memory_types=["semantic"])  # 只取语义记忆
+tools.recall("s-1", memory_types=["semantic", "working"])  # 可多选
+```
+
+**过滤顺序**：类型过滤先于截断与排序。时序路径先筛类型再取最近 `limit` 条
+（不会因为最近几条类型不符而挤掉更早的匹配项）；混合召回路径先筛类型再交给
+RRF 融合（其它类型的强关键词命中不进入候选）。不传 `memory_types` 时两条路径
+都与原行为完全一致。
+
+MCP 工具签名：`remember(session_id, content, role, metadata, memory_type)`、
+`recall(session_id, limit, query, entities, memory_types)`，`memory_types` 为
+逗号分隔字符串。类型名大小写不敏感，非法取值抛 `ValueError`。
 
 ---
 

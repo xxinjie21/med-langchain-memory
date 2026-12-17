@@ -6,9 +6,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 
 from medmemory.config import MedMemorySettings
+from medmemory.domain.memory_type import (
+    MEMORY_TYPE,
+    MemoryType,
+    coerce_memory_type,
+    normalize_memory_types,
+    select_by_memory_type,
+)
 from medmemory.domain.message import MedMessage, MessageRole, now_millis
 from medmemory.domain.validity import (
     VALID_FROM,
@@ -18,6 +25,7 @@ from medmemory.domain.validity import (
     supersede,
     with_metadata,
 )
+from medmemory.exceptions import ValidationError
 from medmemory.retrieval import (
     HybridRecall,
     HybridRecallConfig,
@@ -139,6 +147,7 @@ class MemoryTools:
         content: str,
         role: str = "patient",
         metadata: Mapping[str, str] | None = None,
+        memory_type: str | MemoryType | None = None,
     ) -> dict[str, object]:
         """写入一条消息。
 
@@ -150,13 +159,16 @@ class MemoryTools:
             content: 消息正文。
             role: ``patient`` / ``doctor`` / ``assistant`` / ``system``。
             metadata: 扩展标签（实体 / 主题 / 有效期等，见 ``medmemory.domain.validity``）。
+            memory_type: 可选记忆类型（``working`` / ``semantic`` / ``episodic`` /
+                ``procedural``，大小写不敏感）；给出时写入 ``memory_type`` 元数据键，
+                未给出时不写该键，读取方按默认类型 ``episodic`` 处理。
 
         返回:
-            写入结果（``session_id``、``message_id``、``role``；冲突消解开启时另有
-            ``invalidated`` 列出被取代的旧记忆 ID）。
+            写入结果（``session_id``、``message_id``、``role``；给出 ``memory_type`` 时
+            另有 ``memory_type``；冲突消解开启时另有 ``invalidated`` 列出被取代的旧记忆 ID）。
 
         异常:
-            ValueError: 正文为空或角色非法时。
+            ValueError: 正文为空、角色非法或记忆类型非法时。
         """
         if content is None or not content.strip():
             raise ValueError("content must not be blank")
@@ -165,6 +177,10 @@ class MemoryTools:
             message_role = MessageRole(role)
         except ValueError as exc:
             raise ValueError(f"unknown role: {role!r}") from exc
+        resolved_type = coerce_memory_type(memory_type)
+        tags = {str(key): str(value) for key, value in (metadata or {}).items()}
+        if resolved_type is not None:
+            tags[MEMORY_TYPE] = resolved_type.value
         message = MedMessage(
             session_id=history.session_id,
             tenant_id=history.tenant_id,
@@ -173,7 +189,7 @@ class MemoryTools:
             role=message_role,
             content=content,
             created_at=now_millis(),
-            metadata={str(key): str(value) for key, value in (metadata or {}).items()},
+            metadata=tags,
         )
         invalidated: list[str] = []
         if self._conflict_resolution:
@@ -185,6 +201,8 @@ class MemoryTools:
             "message_id": message.message_id,
             "role": message_role.value,
         }
+        if resolved_type is not None:
+            result["memory_type"] = resolved_type.value
         if self._conflict_resolution:
             result["invalidated"] = invalidated
         return result
@@ -222,6 +240,7 @@ class MemoryTools:
         limit: int = 10,
         query: str | None = None,
         entities: Sequence[str] | None = None,
+        memory_types: Iterable[str | MemoryType | None] | str | MemoryType | None = None,
     ) -> list[dict[str, object]]:
         """读取会话消息。
 
@@ -230,25 +249,40 @@ class MemoryTools:
         （关键词 / 实体 / 新近度，注入时再加向量）RRF 融合，按融合得分返回前
         ``limit`` 条，并附带 ``score`` 与 ``ranks``。
 
+        ``memory_types`` 在两条路径上都**先于截断与排序**生效：先筛出指定类型的
+        候选，再做时序截断或 RRF 融合。不传时不过滤，结果与原来完全一致。
+
         参数:
             session_id: 会话 ID。
             limit: 最多返回条数。
             query: 查询文本；``None`` 表示按时序召回。
             entities: 查询实体（本库不做实体抽取，由调用方给出）。
+            memory_types: 记忆类型过滤（单个类型或可多选的序列，大小写不敏感）；
+                未标记类型的消息按默认类型 ``episodic`` 参与匹配。
 
         返回:
             消息列表（``message_id`` / ``role`` / ``content`` / ``created_at``，
             混合召回时另含 ``score`` 与 ``ranks``）。
 
         异常:
-            ValueError: 会话 ID 为空、``limit`` 非正或通道参数非法时。
+            ValueError: 会话 ID 为空、``limit`` 非正、记忆类型非法或通道参数非法时。
         """
         history = self._history(session_id)
+        types = normalize_memory_types(memory_types)
         if query is None or not self._hybrid_recall.enabled:
-            return [_message_payload(message) for message in self._recall_messages(history, limit)]
+            if types is None:
+                return [
+                    _message_payload(message) for message in self._recall_messages(history, limit)
+                ]
+            if limit <= 0:
+                raise ValidationError("limit must be a positive integer")
+            messages = select_by_memory_type(self._recall_messages(history), types)[-limit:]
+            return [_message_payload(message) for message in messages]
         if limit <= 0:
             raise ValueError("limit must be a positive integer")
         messages = self._recall_messages(history)
+        if types is not None:
+            messages = select_by_memory_type(messages, types)
         items = [
             RecallItem(
                 doc_id=message.message_id,

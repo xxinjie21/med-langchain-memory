@@ -36,9 +36,10 @@ def build_server(history_factory: Callable[[str], MedChatMessageHistory]) -> Fas
         content: str,
         role: str = "patient",
         metadata: dict[str, str] | None = None,
+        memory_type: str = "",
     ) -> dict[str, object]:
-        """写入一条医疗消息；metadata 可携带实体、主题与有效期标签。"""
-        return tools.remember(session_id, content, role, metadata)
+        """写入一条医疗消息；metadata 可携带实体、主题与有效期标签，memory_type 标记记忆类型。"""
+        return tools.remember(session_id, content, role, metadata, memory_type or None)
 
     @server.tool()
     def recall(
@@ -46,14 +47,20 @@ def build_server(history_factory: Callable[[str], MedChatMessageHistory]) -> Fas
         limit: int = 10,
         query: str = "",
         entities: str = "",
+        memory_types: str = "",
     ) -> list[dict[str, object]]:
-        """读取会话消息；给出 query 且启用混合召回时按相关度返回（entities 逗号分隔）。"""
+        """读取会话消息；给出 query 且启用混合召回时按相关度返回（entities 逗号分隔）。
+
+        memory_types 为逗号分隔的记忆类型（可多选），先过滤再截断 / 排序。
+        """
         parsed_entities = [part.strip() for part in entities.split(",") if part.strip()]
+        parsed_types = [part.strip() for part in memory_types.split(",") if part.strip()]
         return tools.recall(
             session_id,
             limit,
             query=query or None,
             entities=parsed_entities or None,
+            memory_types=parsed_types or None,
         )
 
     @server.tool()

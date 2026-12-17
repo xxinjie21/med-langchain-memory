@@ -102,6 +102,21 @@
 
 时间戳一律为 UTC epoch 毫秒的十进制字符串；无法解析的值按未设置处理。
 
+### 3.2 保留元数据键（记忆类型）
+
+`memory_type` 由 `medmemory.domain.memory_type` 定义，用于区分四类记忆。未写入该键的
+条目（含历史数据）按默认类型 `episodic` 处理，下游不得因缺少该键而丢弃消息。
+
+| 取值 | 类型 | 说明 |
+|---|---|---|
+| `working` | 工作记忆 | 当前任务内的临时状态（待办、当前问诊焦点） |
+| `semantic` | 语义记忆 | 稳定事实与知识（诊断、过敏史、用药禁忌） |
+| `episodic` | 情景记忆（默认） | 按时间发生的具体事件（某次问诊、某条主诉） |
+| `procedural` | 程序性记忆 | 做法与流程（复诊流程、检查开单习惯） |
+
+取值大小写不敏感，落库统一为小写；无法识别的取值按默认类型处理。
+召回可按类型多选过滤，过滤先于时序截断与混合召回排序。
+
 ---
 
 ## 4. 会话模型 `SessionMeta`
@@ -355,6 +370,7 @@ payload_len(4B, LE) | payload(protobuf SessionSnapshot) | sha256(32B)
 - [ ] MySQL / ES 读取按 `(created_at, ordinal)` 排序，未使用同毫秒内随机的 `message_id` 做 tiebreaker
 - [ ] ES 归档按 UTC 月份滚动写入 `med-chat-archive-{yyyy.MM}`，排序键含 `ordinal`
 - [ ] 会话状态流转符合 4.1 状态机，非法流转被拒绝
+- [ ] `memory_type` 取值在 `working` / `semantic` / `episodic` / `procedural` 之内（未标记按 `episodic`）
 - [ ] 快照导入前校验 SHA-256 与命名空间一致性
 - [ ] 未持久化任何 `*_UNSPECIFIED`（0 值）枚举
 
