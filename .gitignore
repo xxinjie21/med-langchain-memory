@@ -10,6 +10,11 @@ build/
 .venv/
 venv/
 
+# Local environment files (.env.example only carries placeholders and stays tracked)
+.env
+.env.*
+!.env.example
+
 # Test / coverage
 .pytest_cache/
 .ptmp/

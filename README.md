@@ -7,9 +7,9 @@
 [![Ruff](https://img.shields.io/badge/lint-ruff-261230.svg)](https://github.com/astral-sh/ruff)
 [![Mypy](https://img.shields.io/badge/types-mypy%20strict-blue.svg)](https://mypy-lang.org/)
 
-> 医疗专属 LangChain 分布式会话存储中间件 · Medical-grade distributed chat message history middleware for LangChain（Python 3.11+ / LCEL）
+> Spring AI 医疗问答的记忆服务 · Medical-grade distributed memory middleware for the Spring AI medical Q&A backend（Python 3.11+ / LangChain）
 
-面向医院医患问诊会话的**存储中间件**——只负责对话历史的「存、管、取」，不内置任何 NLP / 中文分词 / 实体抽取逻辑。上层由 [`springai-med-qa`](https://github.com/xxinjie21/springai-med-qa)（Java 问诊后端）消费，两仓库存储字段、键规范、序列化协议严格对齐，数据可互通。
+它是 [`springai-med-qa`](https://github.com/xxinjie21/springai-med-qa)（Spring AI 医疗问答后端）的**记忆服务**：面向医院医患问诊会话，只负责对话历史的「存、管、取」，不内置任何 NLP / 中文分词 / 实体抽取逻辑。两仓库存储字段、键规范、序列化协议严格对齐，数据可互通；Java 侧可经 MCP 或 REST 调用，也可直接共享同一套存储。
 
 📖 **文档**：[对外存储规范](./docs/storage-spec.md) ｜ [架构与设计决策](./docs/architecture.md) ｜ [迭代路线图](./ROADMAP.md)
 
@@ -267,6 +267,53 @@ runnable = MedRunnableWithMessageHistory(
 uvicorn medmemory.api.app:create_app --factory
 ```
 
+### 接入 springai-med-qa
+
+`springai-med-qa`（Spring AI 医疗问答后端）把本服务当作记忆层，有两种接入方式：
+
+| 方式 | 适用场景 | 入口 |
+|---|---|---|
+| MCP（stdio） | Spring AI 经 MCP client 调用 `remember` / `recall` / `forget` / `consolidate` | `medmemory-mcp` |
+| REST | 需要会话管理端点，或已有 HTTP 客户端 | `python -m medmemory.api` |
+
+MCP 客户端配置示例（命令路径与后端按部署环境替换）：
+
+```json
+{
+  "mcpServers": {
+    "medmemory": {
+      "command": "medmemory-mcp",
+      "env": {
+        "MEDMEMORY_BACKEND": "redis",
+        "MEDMEMORY_TENANT_ID": "hospital-a",
+        "MEDMEMORY_DEPT_ID": "cardiology"
+      }
+    }
+  }
+}
+```
+
+REST 方式的最小调用序列（命名空间走查询参数）：
+
+```bash
+# 1. 建会话（session_id 可省略，由服务端生成）
+curl -X POST "http://127.0.0.1:8000/sessions?tenant_id=hospital-a&dept_id=cardiology" \
+  -H "Content-Type: application/json" \
+  -d '{"session_id": "s-001", "patient_id": "p-001"}'
+
+# 2. 追加消息
+curl -X POST "http://127.0.0.1:8000/sessions/s-001/messages?tenant_id=hospital-a&dept_id=cardiology" \
+  -H "Content-Type: application/json" \
+  -d '{"messages": [{"role": "patient", "content": "最近头痛"}]}'
+
+# 3. 读取消息（mask=true 走字段级脱敏）
+curl "http://127.0.0.1:8000/sessions/s-001/messages?tenant_id=hospital-a&dept_id=cardiology&mask=true"
+```
+
+若 Java 侧不经本服务、而是直接读写同一套 Redis / MySQL / ES，则双方必须遵循同一份
+存储规范（键名、分表、字段、Protobuf 序列化），见
+[统一存储对接规范](#统一存储对接规范与-springai-med-qa-互通) 与 [docs/storage-spec.md](./docs/storage-spec.md)。
+
 ---
 
 ## API 端点
@@ -340,14 +387,19 @@ python -m medmemory.mcp.server
 
 ---
 
-## 本地开发
+## 本地开发与测试
 
 ```bash
+python -m venv .venv
+.venv\Scripts\activate            # Windows；Linux/macOS 用 source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                 # 全量单测（fakeredis / sqlite 内存库替身，无需真实中间件）
+
+python -m pytest -q              # 全量单测（fakeredis / sqlite 内存库替身，无需真实中间件）
 ruff check . && ruff format --check .
 mypy
 ```
+
+需要接入真实中间件的集成测试见下一节。
 
 ---
 
