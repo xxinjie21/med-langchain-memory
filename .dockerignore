@@ -1,0 +1,13 @@
+# 构建上下文只需要 dist/ 下的 wheel；其余本地状态不进镜像。
+.git
+.gitignore
+.venv
+.mypy_cache
+.ruff_cache
+.pytest_cache
+__pycache__
+*.py[cod]
+.workbuddy
+.workbuddy-ai
+.env
+.env.*

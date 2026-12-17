@@ -139,11 +139,49 @@ pip install "medmemory[redis]"         # + Redis 单机 / 集群
 pip install "medmemory[mysql]"         # + MySQL 分表（含 pymysql 驱动）
 pip install "medmemory[es]"            # + Elasticsearch 归档
 pip install "medmemory[api]"           # + FastAPI 接口层
+pip install "medmemory[mcp]"           # + MCP stdio 服务
 pip install "medmemory[token]"         # + tiktoken Token 计数
 pip install "medmemory[dev]"           # 开发/测试全套（含测试替身与 lint 工具）
 ```
 
 > 也可组合安装：`pip install "medmemory[redis,api,token]"`。
+
+### 从源码构建与安装
+
+打包由 hatchling 承载，产物落在 `dist/`：
+
+```bash
+python -m build                                           # sdist + wheel
+pip install dist/medmemory-0.1.0-py3-none-any.whl          # 核心
+pip install "dist/medmemory-0.1.0-py3-none-any.whl[api,mcp]"   # 带 REST / MCP
+```
+
+验证安装时用干净虚拟环境，并离开源码目录，避免 `src/` 抢先命中：
+
+```bash
+python -m venv /tmp/medmemory-check
+/tmp/medmemory-check/bin/pip install "dist/medmemory-0.1.0-py3-none-any.whl[api,mcp]"
+cd /tmp && /tmp/medmemory-check/bin/python -c "import medmemory; print(medmemory.__version__)"
+```
+
+`medmemory-api` 会真实监听端口，只检查入口是否就位时用
+`python -c "from medmemory.api.__main__ import main"`；`medmemory-mcp` 是 stdio 服务，
+stdin 关闭即退出，可安全冒烟。
+
+> `@observe` 的成本上报需要 `httpx`；未安装时只记告警，记忆写入与业务返回值不受影响。
+
+### Docker 镜像
+
+仓库根目录的 `Dockerfile` 把 `dist/*.whl` 装进 `python:3.12-slim`（含 `api,mcp` extras），
+默认**不启动常驻服务**，只做导入自检。镜像暴露 REST 端口 `8000`；MCP 走 stdio，不占端口：
+
+```bash
+python -m build
+docker build -t medmemory:0.1.0 .
+docker run --rm medmemory:0.1.0                                     # 自检：打印版本
+docker run --rm -p 8000:8000 medmemory:0.1.0 python -m medmemory.api  # REST
+docker run --rm -i medmemory:0.1.0 medmemory-mcp                    # MCP（stdio）
+```
 
 ---
 
