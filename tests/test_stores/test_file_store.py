@@ -22,6 +22,7 @@ import pytest
 from behavior import MedHistoryBehaviorSuite
 
 from medmemory.domain import MedMessage, MessageRole
+from medmemory.domain.validity import VALID_TO
 from medmemory.exceptions import StorageError, ValidationError
 from medmemory.serde import ProtobufSerializer
 from medmemory.stores import StoreConfig, StoreFactory
@@ -264,6 +265,19 @@ def test_binary_roundtrip_preserves_all_fields(tmp_path: Path) -> None:
     history.add_med_messages([message])
 
     assert history.get_med_messages() == [message]
+
+
+def test_binary_roundtrip_preserves_validity_metadata(tmp_path: Path) -> None:
+    """有效期元数据经 protobuf 落盘后仍可参与有效记忆过滤。"""
+    history = make_history(tmp_path, file_format=FileFormat.BINARY)
+    now = 1_700_000_000_000
+    expired = make_message("过期", created_at=now, metadata={VALID_TO: str(now - 1)})
+    valid = make_message("有效", created_at=now, metadata={VALID_TO: str(now + 1)})
+
+    history.add_med_messages([expired, valid])
+
+    assert history.get_med_messages() == [expired, valid]
+    assert history.get_effective_med_messages(now_ms=now) == [valid]
 
 
 def test_binary_truncated_prefix_raises(tmp_path: Path) -> None:

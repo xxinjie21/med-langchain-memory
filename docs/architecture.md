@@ -90,7 +90,8 @@ LLM 本身无状态，对话的「记忆」必须由外部存储承担。本库�
 ├──────────────────────────────────────────────────────────────────────┤
 │  serde/          序列化层：Serializer 抽象 + ProtobufSerializer          │
 ├──────────────────────────────────────────────────────────────────────┤
-│  domain/         领域模型：MedMessage · SessionMeta · AuditEvent         │
+│  domain/         领域模型：MedMessage · SessionMeta · AuditEvent ·       │
+│                  validity（有效期 / 失效标记 / 冲突键）                  │
 └──────────────────────────────────────────────────────────────────────┘
         ▲ 依赖方向自上而下单向；下层绝不 import 上层
 ```
@@ -702,6 +703,38 @@ BM25 关键词、实体标签、以及新近度四个通道；`fusion.py` 用
 通道很多时尾部文档会被平均抬高；向量通道需要调用方提供嵌入函数，离线默认只有
 关键词/实体/新近度三通道可用。评测集是小型合成集，指标只用于回归对比，
 不代表真实分布上的绝对效果。
+
+---
+
+### ADR-25 · 冲突消解用「元数据有效期 + 取代关系」，历史只标记不删除
+
+**决策**：新增 `medmemory/domain/validity.py`（纯函数），把记忆的时间语义全部
+放进 `MedMessage.metadata` 的约定键：`valid_from` / `valid_to`（兼容 `expired_at`）、
+`invalidated_at` / `invalidated_by`，以及新记忆用来取代旧记忆的 `supersedes`。
+`MedChatMessageHistory.get_effective_med_messages()` 读取后按这些键过滤；
+`MemoryTools.remember` 在开关打开时为新记忆补齐 `valid_from`，并与同会话内
+共享主题（`topic` / `subject`）或实体（`entities` / `entity:*`）的有效记忆做冲突判定，
+命中则把旧记忆 ID 写进新记忆的 `supersedes`。
+
+| 关注点 | 实现 | 为什么这样切 |
+|---|---|---|
+| 不新增存储列 | 全部语义放 `metadata: map<string,string>` | 该字段已在冻结的 protobuf 协议与六种后端里，跨语言互通零改动 |
+| 旧记忆不物理删除 | 只在新记忆上登记 `supersedes`，旧记忆原样保留 | 审计与回溯需要完整历史；删除是不可逆的，标记是可逆的 |
+| 失效是派生的 | 读取时汇总 `supersedes` 得到「旧 ID → 新 ID」 | 追加写后端没有 update 原语；派生状态不需要重写整段会话，也不会在崩溃时丢数据 |
+| 冲突键可插拔 | `conflict_keys` 只看主题与实体标签 | 本库不做实体抽取（ADR-3），实体由写入方按既有约定提供 |
+| 时间窗口 | `valid_from` 缺省取 `created_at`；`valid_to` / `expired_at` 到点失效 | 与存储规范统一使用 UTC epoch 毫秒，判定是纯比较 |
+| 默认关闭 | `MED_MEMORY_CONFLICT_RESOLUTION=False` | 既有客户端、返回形状与召回路径零变化；开启是显式选择 |
+| 可回看 | `MED_MEMORY_INCLUDE_INVALIDATED` | 排障与「昨天说过什么」需要能看到失效条目，但默认召回只给有效记忆 |
+
+**理由**：记忆天然有时间维度——同一位患者的血压、用药、诊断会变，旧事实不是
+「错误数据」而是「当时正确、现在过期」。用 `valid_to` / `supersedes` 表达这件事，
+比覆盖写更接近真实语义，也让召回默认拿到的是当前事实。而所有语义都落在 metadata
+意味着不需要为每种后端实现一套更新逻辑。
+
+**代价**：有效性过滤需要读全量消息后再切片，`limit` 不能下推给存储；`supersedes`
+链是传递的，人工排查要看原始历史；冲突只在同一会话内判定，跨会话的全局冲突
+需要上层先做会话归并。`include_invalidated=True` 时返回的旧条目本身不带
+`invalidated_by`（它记录在新条目上），需要时由调用方按 `supersedes` 反查。
 
 ---
 

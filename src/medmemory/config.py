@@ -44,6 +44,8 @@ class MedMemorySettings(BaseSettings):
         docs_enabled: 是否挂载 ``/docs``、``/redoc`` 与 OpenAPI 文档。
         hybrid_recall: 是否启用混合召回（多通道 + RRF 融合）；默认关闭。
         rrf_k: RRF 融合常数 k，非负。
+        conflict_resolution: 是否启用记忆冲突消解（时间有效期 + 失效标记）；默认关闭。
+        include_invalidated: 冲突消解开启时，召回是否包含已失效的记忆；默认不包含。
     """
 
     model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, extra="ignore", frozen=True)
@@ -55,6 +57,8 @@ class MedMemorySettings(BaseSettings):
     docs_enabled: bool = True
     hybrid_recall: bool = False
     rrf_k: int = Field(default=60, ge=0)
+    conflict_resolution: bool = False
+    include_invalidated: bool = False
 
     @property
     def docs_url(self) -> str | None:

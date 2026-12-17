@@ -24,6 +24,7 @@ from pydantic import ValidationError as PydanticValidationError
 
 from medmemory.domain.message import MedMessage, MessageRole, now_millis
 from medmemory.domain.session import SessionMeta, SessionStatus
+from medmemory.domain.validity import select_effective
 from medmemory.exceptions import (
     StorageError,
     TenantIsolationError,
@@ -320,6 +321,39 @@ class MedChatMessageHistory(BaseChatMessageHistory, ABC):
         if limit is not None and limit <= 0:
             raise ValidationError("limit must be a positive integer or None")
         return self._read(limit)
+
+    def get_effective_med_messages(
+        self,
+        limit: int | None = None,
+        *,
+        include_invalidated: bool = False,
+        now_ms: int | None = None,
+    ) -> list[MedMessage]:
+        """按时序读取当前有效的医疗消息。
+
+        有效性由消息元数据判定（见 :mod:`medmemory.domain.validity`）：
+        ``valid_from`` / ``valid_to``（或 ``expired_at``）、``invalidated_at``，
+        以及其它记忆通过 ``supersedes`` 声明取代本条目。
+
+        Args:
+            limit: 仅返回最近 ``limit`` 条有效消息；``None`` 表示全部。
+            include_invalidated: 是否保留已失效 / 已过期的条目（尚未生效的仍排除）。
+            now_ms: 判定时刻（epoch 毫秒），缺省取系统时间。
+
+        Returns:
+            过滤后的消息列表，时序升序。
+
+        Raises:
+            ValidationError: ``limit`` 为非正数时。
+        """
+        if limit is not None and limit <= 0:
+            raise ValidationError("limit must be a positive integer or None")
+        messages = select_effective(
+            self._read(),
+            now_ms=now_ms,
+            include_invalidated=include_invalidated,
+        )
+        return messages if limit is None else messages[-limit:]
 
     # ------------------------------------------------------------------ #
     # TTL 钩子

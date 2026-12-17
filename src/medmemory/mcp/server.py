@@ -31,9 +31,14 @@ def build_server(history_factory: Callable[[str], MedChatMessageHistory]) -> Fas
     tools = MemoryTools(history_factory)
 
     @server.tool()
-    def remember(session_id: str, content: str, role: str = "patient") -> dict[str, object]:
-        """写入一条医疗消息。"""
-        return tools.remember(session_id, content, role)
+    def remember(
+        session_id: str,
+        content: str,
+        role: str = "patient",
+        metadata: dict[str, str] | None = None,
+    ) -> dict[str, object]:
+        """写入一条医疗消息；metadata 可携带实体、主题与有效期标签。"""
+        return tools.remember(session_id, content, role, metadata)
 
     @server.tool()
     def recall(

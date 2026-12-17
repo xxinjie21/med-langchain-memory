@@ -118,3 +118,22 @@ def test_rrf_k_accepts_zero_but_rejects_negative() -> None:
     assert MedMemorySettings(rrf_k=0).rrf_k == 0
     with pytest.raises(PydanticValidationError):
         MedMemorySettings(rrf_k=-1)
+
+
+def test_conflict_resolution_defaults_are_off() -> None:
+    """冲突消解默认关闭，且默认不返回已失效记忆。"""
+    settings = MedMemorySettings()
+
+    assert settings.conflict_resolution is False
+    assert settings.include_invalidated is False
+
+
+def test_conflict_resolution_env_switch(monkeypatch: pytest.MonkeyPatch) -> None:
+    """MED_MEMORY_CONFLICT_RESOLUTION / MED_MEMORY_INCLUDE_INVALIDATED 可覆盖默认值。"""
+    monkeypatch.setenv("MED_MEMORY_CONFLICT_RESOLUTION", "1")
+    monkeypatch.setenv("MED_MEMORY_INCLUDE_INVALIDATED", "true")
+
+    settings = MedMemorySettings()
+
+    assert settings.conflict_resolution is True
+    assert settings.include_invalidated is True

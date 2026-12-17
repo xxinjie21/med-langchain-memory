@@ -6,10 +6,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from medmemory.config import MedMemorySettings
-from medmemory.domain.message import MedMessage, MessageRole
+from medmemory.domain.message import MedMessage, MessageRole, now_millis
+from medmemory.domain.validity import (
+    VALID_FROM,
+    is_effective,
+    message_entities,
+    messages_conflict,
+    supersede,
+    with_metadata,
+)
 from medmemory.retrieval import (
     HybridRecall,
     HybridRecallConfig,
@@ -44,21 +52,6 @@ def _message_payload(message: MedMessage) -> dict[str, object]:
     }
 
 
-def _message_entities(message: MedMessage) -> tuple[str, ...]:
-    """从消息元数据收集实体标签。
-
-    约定：键 ``entities`` 的值按逗号分隔，键 ``entity:*`` 的值各自是一个实体。
-    本库不做实体抽取，实体由写入方按该约定提供。
-    """
-    entities: list[str] = []
-    for key, value in message.metadata.items():
-        if key == "entities":
-            entities.extend(part.strip() for part in value.split(","))
-        elif key.startswith("entity:"):
-            entities.append(value.strip())
-    return tuple(entity for entity in entities if entity)
-
-
 class MemoryTools:
     """记忆工具集合：每次调用通过工厂拿一个会话存储。
 
@@ -66,7 +59,7 @@ class MemoryTools:
         history_factory: 会话存储工厂。
         hybrid_recall: 混合召回引擎；缺省按 :class:`MedMemorySettings` 装配
             （关键词 / 实体 / 新近度三通道，向量通道需外部注入嵌入函数）。
-        settings: 全局配置；``hybrid_recall`` 缺省时用于读取召回开关。
+        settings: 全局配置；用于读取召回与冲突消解开关。
 
     异常:
         ValueError: 工厂为 ``None`` 时。
@@ -82,8 +75,10 @@ class MemoryTools:
         if history_factory is None:
             raise ValueError("history_factory must not be None")
         self._history_factory = history_factory
+        resolved = settings or MedMemorySettings()
+        self._conflict_resolution = resolved.conflict_resolution
+        self._include_invalidated = resolved.include_invalidated
         if hybrid_recall is None:
-            resolved = settings or MedMemorySettings()
             hybrid_recall = HybridRecall(
                 default_channels(),
                 HybridRecallConfig(enabled=resolved.hybrid_recall, rrf_k=resolved.rrf_k),
@@ -94,6 +89,33 @@ class MemoryTools:
     def hybrid_recall(self) -> HybridRecall:
         """本工具层使用的混合召回引擎。"""
         return self._hybrid_recall
+
+    @property
+    def conflict_resolution(self) -> bool:
+        """是否启用记忆冲突消解。"""
+        return self._conflict_resolution
+
+    @property
+    def include_invalidated(self) -> bool:
+        """冲突消解开启时，召回是否包含已失效的记忆。"""
+        return self._include_invalidated
+
+    def _recall_messages(
+        self,
+        history: MedChatMessageHistory,
+        limit: int | None = None,
+    ) -> list[MedMessage]:
+        """按冲突消解开关读取召回候选。
+
+        关闭时与原有时序读取完全一致；开启时只返回当前有效的记忆，
+        ``include_invalidated`` 为真时额外保留已失效 / 已过期的条目。
+        """
+        if not self._conflict_resolution:
+            return history.get_med_messages(limit)
+        return history.get_effective_med_messages(
+            limit,
+            include_invalidated=self._include_invalidated,
+        )
 
     def _history(self, session_id: str) -> MedChatMessageHistory:
         """解析会话存储并校验命名空间。
@@ -111,16 +133,27 @@ class MemoryTools:
             raise ValueError("session_id must not be blank")
         return self._history_factory(session_id.strip())
 
-    def remember(self, session_id: str, content: str, role: str = "patient") -> dict[str, object]:
+    def remember(
+        self,
+        session_id: str,
+        content: str,
+        role: str = "patient",
+        metadata: Mapping[str, str] | None = None,
+    ) -> dict[str, object]:
         """写入一条消息。
+
+        冲突消解开启时：``valid_from`` 缺省补为写入时刻；与已有有效记忆共享主题或实体时，
+        新记忆的 ``supersedes`` 记录被取代的旧记忆 ID，旧记忆仍保留在历史中但不再被召回。
 
         参数:
             session_id: 会话 ID。
             content: 消息正文。
             role: ``patient`` / ``doctor`` / ``assistant`` / ``system``。
+            metadata: 扩展标签（实体 / 主题 / 有效期等，见 ``medmemory.domain.validity``）。
 
         返回:
-            写入结果（``session_id``、``message_id``、``role``）。
+            写入结果（``session_id``、``message_id``、``role``；冲突消解开启时另有
+            ``invalidated`` 列出被取代的旧记忆 ID）。
 
         异常:
             ValueError: 正文为空或角色非法时。
@@ -139,14 +172,49 @@ class MemoryTools:
             patient_id=history.patient_id,
             role=message_role,
             content=content,
+            created_at=now_millis(),
+            metadata={str(key): str(value) for key, value in (metadata or {}).items()},
         )
+        invalidated: list[str] = []
+        if self._conflict_resolution:
+            message, invalidated = self._resolve_conflicts(history, message)
         history.add_med_messages([message])
-        return {
+        result: dict[str, object] = {
             "stored": True,
             "session_id": history.session_id,
             "message_id": message.message_id,
             "role": message_role.value,
         }
+        if self._conflict_resolution:
+            result["invalidated"] = invalidated
+        return result
+
+    def _resolve_conflicts(
+        self,
+        history: MedChatMessageHistory,
+        message: MedMessage,
+    ) -> tuple[MedMessage, list[str]]:
+        """为待写入记忆补齐有效期并登记它取代的旧记忆。
+
+        参数:
+            history: 目标会话存储。
+            message: 待写入的新记忆。
+
+        返回:
+            ``(补齐元数据后的新记忆, 被取代的旧记忆 ID 列表)``。
+        """
+        if VALID_FROM not in message.metadata:
+            message = with_metadata(message, {VALID_FROM: str(message.created_at)})
+        if not is_effective(message, now_ms=message.created_at):
+            # 新记忆写入时已过期 / 尚未生效：它是历史记录，不应让当前记忆失效。
+            return message, []
+        conflicts = [
+            old for old in history.get_effective_med_messages() if messages_conflict(old, message)
+        ]
+        if not conflicts:
+            return message, []
+        old_ids = [old.message_id for old in conflicts]
+        return supersede(message, old_ids), old_ids
 
     def recall(
         self,
@@ -177,15 +245,15 @@ class MemoryTools:
         """
         history = self._history(session_id)
         if query is None or not self._hybrid_recall.enabled:
-            return [_message_payload(message) for message in history.get_med_messages(limit)]
+            return [_message_payload(message) for message in self._recall_messages(history, limit)]
         if limit <= 0:
             raise ValueError("limit must be a positive integer")
-        messages = history.get_med_messages()
+        messages = self._recall_messages(history)
         items = [
             RecallItem(
                 doc_id=message.message_id,
                 text=message.content,
-                entities=_message_entities(message),
+                entities=message_entities(message),
                 updated_at=message.created_at,
             )
             for message in messages

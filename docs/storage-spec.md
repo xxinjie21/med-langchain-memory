@@ -85,6 +85,23 @@
 * `content` 最短长度 1，禁止空串；
 * `token_count >= 0`；`metadata` 键值一律 `str`（非字符串值在转换层被强制字符串化）。
 
+### 3.1 保留元数据键（记忆有效期与失效标记）
+
+以下键由 `medmemory.domain.validity` 定义，用于在 `metadata` 里表达记忆的时间语义；
+未使用这些键的写入方行为不变。
+
+| 键 | 取值 | 含义 |
+|---|---|---|
+| `valid_from` | epoch 毫秒 | 生效时间；缺省取 `created_at` |
+| `valid_to` / `expired_at` | epoch 毫秒 | 失效时间；到达后不再召回（`valid_to` 优先） |
+| `invalidated_at` | epoch 毫秒 | 显式失效标记；出现即视为失效 |
+| `invalidated_by` | 消息 ID | 发起失效的新记忆 ID |
+| `supersedes` | 逗号分隔的消息 ID | 本条记忆取代的旧记忆；旧记忆因此失效但保留 |
+| `topic` / `subject` | 任意字符串 | 冲突判定主题（两者等价） |
+| `entities` / `entity:*` | 逗号分隔 / 任意字符串 | 冲突判定与混合召回共用的实体标签 |
+
+时间戳一律为 UTC epoch 毫秒的十进制字符串；无法解析的值按未设置处理。
+
 ---
 
 ## 4. 会话模型 `SessionMeta`

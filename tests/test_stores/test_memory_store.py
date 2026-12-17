@@ -17,6 +17,13 @@ import pytest
 from behavior import MedHistoryBehaviorSuite
 
 from medmemory.domain import MedMessage, MessageRole
+from medmemory.domain.validity import (
+    INVALIDATED_AT,
+    SUPERSEDES,
+    VALID_FROM,
+    VALID_TO,
+)
+from medmemory.exceptions import ValidationError
 from medmemory.stores import StoreConfig, StoreFactory
 from medmemory.stores import memory_store as memory_store_module
 from medmemory.stores.memory_store import InMemoryMedHistory
@@ -196,6 +203,62 @@ def test_factory_creates_memory_backend_from_config(clock: dict[str, int]) -> No
 # --------------------------------------------------------------------------- #
 # 并发安全
 # --------------------------------------------------------------------------- #
+# --------------------------------------------------------------------------- #
+# 有效期与失效标记过滤
+# --------------------------------------------------------------------------- #
+NOW = 1_700_000_000_000
+
+
+def test_effective_messages_filter_by_validity_metadata() -> None:
+    """过期、失效、被取代的条目默认不返回；尚未生效的条目也不返回。"""
+    history = InMemoryMedHistory(**NAMESPACE)
+    old = make_message("旧", created_at=NOW)
+    new = make_message("新", created_at=NOW, metadata={SUPERSEDES: old.message_id})
+    expired = make_message("过期", created_at=NOW, metadata={VALID_TO: str(NOW - 1)})
+    invalidated = make_message("失效", created_at=NOW, metadata={INVALIDATED_AT: str(NOW)})
+    future = make_message("未来", created_at=NOW, metadata={VALID_FROM: str(NOW + 1)})
+    history.add_med_messages([old, new, expired, invalidated, future])
+
+    assert history.get_effective_med_messages(now_ms=NOW) == [new]
+
+
+def test_effective_messages_can_include_invalidated_history() -> None:
+    """include_invalidated 保留失效与过期条目，但不提前暴露未来条目。"""
+    history = InMemoryMedHistory(**NAMESPACE)
+    old = make_message("旧", created_at=NOW)
+    new = make_message("新", created_at=NOW, metadata={SUPERSEDES: old.message_id})
+    expired = make_message("过期", created_at=NOW, metadata={VALID_TO: str(NOW - 1)})
+    future = make_message("未来", created_at=NOW, metadata={VALID_FROM: str(NOW + 1)})
+    history.add_med_messages([old, new, expired, future])
+
+    assert history.get_effective_med_messages(now_ms=NOW, include_invalidated=True) == [
+        old,
+        new,
+        expired,
+    ]
+
+
+def test_effective_messages_limit_applies_after_filtering() -> None:
+    """limit 在过滤之后截取最近 N 条，不会被已失效条目占掉名额。"""
+    history = InMemoryMedHistory(**NAMESPACE)
+    history.add_med_messages(
+        [
+            make_message("过期", created_at=NOW - 2, metadata={VALID_TO: str(NOW - 1)}),
+            make_message("有效一", created_at=NOW - 1),
+            make_message("有效二", created_at=NOW),
+        ]
+    )
+
+    assert [m.content for m in history.get_effective_med_messages(1, now_ms=NOW)] == ["有效二"]
+
+
+def test_effective_messages_reject_non_positive_limit() -> None:
+    history = InMemoryMedHistory(**NAMESPACE)
+
+    with pytest.raises(ValidationError, match="limit"):
+        history.get_effective_med_messages(0)
+
+
 def test_concurrent_writes_keep_every_message() -> None:
     writers = 4
     per_writer = 25

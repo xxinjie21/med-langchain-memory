@@ -35,6 +35,7 @@
 | 会话生命周期 | TTL 自动归档、软删除与合规保留期、快照备份/恢复、跨存储迁移（断点续传） |
 | 上下文工程 | 时序窗口裁剪 → LLM 摘要压缩 → Token 预算裁剪，三级可组合流水线 |
 | 混合召回 | 向量 / BM25 关键词 / 实体 / 新近度多通道排序，RRF 融合；默认关闭，通道失败自动跳过 |
+| 冲突消解 | 记忆带 `valid_from` / `valid_to` 与失效标记；同主题/同实体冲突时保留历史、默认只召回有效条目；默认关闭 |
 | 并发与可用性 | Redis 分布式会话锁（看门狗续期 + 本地降级）、主备降级 + 熔断器 |
 | 隐私合规 | 字段级正则脱敏（手机号 / 身份证 / 病历号 / 床号），策略可按租户组合 |
 | API 层 | FastAPI 会话/消息/管理端点、API Key 鉴权 + 科室 scope 校验、统一异常与请求日志 |
@@ -416,6 +417,44 @@ tools = MemoryTools(history_factory, hybrid)
 python scripts/hybrid_recall_benchmark.py          # 逐查询 recall@3 / MRR 对比表
 python scripts/hybrid_recall_benchmark.py --check  # 混合 MRR 不高于基线时退出码 1
 ```
+
+---
+
+## 记忆冲突消解（时间有效期 + 失效标记）
+
+开启 `MED_MEMORY_CONFLICT_RESOLUTION` 后，记忆可以携带时间有效期；写入与已有有效记忆
+**共享主题或实体**的新记忆时，新记忆的 `supersedes` 记录被取代的旧记忆 ID。旧记忆
+**保留在历史中**，只是默认不再被召回——不做物理删除。
+
+| 元数据键 | 含义 |
+|---|---|
+| `valid_from` | 生效时间（UTC epoch 毫秒）；缺省取消息的 `created_at` |
+| `valid_to` / `expired_at` | 失效时间；到达后不再召回（`valid_to` 优先） |
+| `invalidated_at` / `invalidated_by` | 显式失效标记与发起失效的记忆 ID |
+| `supersedes` | 本条记忆取代的旧记忆 ID（逗号分隔） |
+| `topic` / `subject` | 冲突判定主题（两者等价） |
+| `entities` / `entity:*` | 冲突判定实体标签（与混合召回共用约定） |
+
+两条记忆只要主题相同或任一实体重合即视为冲突；冲突只在**同一会话内**判定。
+这些字段都落在 `MedMessage.metadata` 里，经 protobuf 序列化，六种存储后端行为一致。
+
+| 环境变量 | 默认 | 说明 |
+|---|---|---|
+| `MED_MEMORY_CONFLICT_RESOLUTION` | `false` | 冲突消解总开关；关闭时写入与召回行为完全不变 |
+| `MED_MEMORY_INCLUDE_INVALIDATED` | `false` | 开启后召回同时返回已失效 / 已过期的记忆（尚未生效的仍不返回） |
+
+```python
+from medmemory.mcp.tools import MemoryTools
+
+tools.remember("s-1", "患者血压 150/95", metadata={"topic": "血压"})
+second = tools.remember("s-1", "患者血压 120/80", metadata={"topic": "血压"})
+# second["invalidated"] == [第一条的 message_id]
+
+tools.recall("s-1")  # 只返回 120/80；150/95 仍在历史里
+```
+
+底层过滤入口是 `MedChatMessageHistory.get_effective_med_messages(
+include_invalidated=False, now_ms=None)`，自定义读写路径可直接复用。
 
 ---
 
