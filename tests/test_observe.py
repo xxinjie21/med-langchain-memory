@@ -15,15 +15,16 @@ import importlib
 import pytest
 
 from medmemory import observe
-
-# 顶层导出了 observe 函数，会遮蔽同名模块；用 importlib 拿真实模块做 monkeypatch
-_observe_module = importlib.import_module("medmemory.observe")
 from medmemory.domain import MessageRole
 from medmemory.integrations import _MEMORY_STORES, _history
 from medmemory.stores import InMemoryMedHistory
 
-NS = dict(session_id="s-observe-001", tenant_id="hospital-a",
-          dept_id="cardiology", patient_id="p-001")
+# 顶层导出了 observe 函数，会遮蔽同名模块；用 importlib 拿真实模块做 monkeypatch
+_observe_module = importlib.import_module("medmemory.observe")
+
+NS = dict(
+    session_id="s-observe-001", tenant_id="hospital-a", dept_id="cardiology", patient_id="p-001"
+)
 
 
 @pytest.fixture(autouse=True)
@@ -69,8 +70,7 @@ def reset_fake_client():
 def test_observe_writes_memory_and_reports_usage(monkeypatch):
     monkeypatch.setattr(_observe_module.httpx, "Client", FakeClient)
 
-    @observe(**NS, feature="tcm-qc", model="gpt-4o",
-             billing_url="http://billing/api/usage/report")
+    @observe(**NS, feature="tcm-qc", model="gpt-4o", billing_url="http://billing/api/usage/report")
     def diagnose(symptom: str) -> dict:
         return {"answer": "rest", "promptTokens": 100, "completionTokens": 50}
 
@@ -87,6 +87,7 @@ def test_observe_writes_memory_and_reports_usage(monkeypatch):
 
     # 2) 成本：异步线程刚提交，等它完成（简单轮询，最多 2 秒）
     import time
+
     for _ in range(20):
         if FakeClient.calls:
             break
@@ -125,6 +126,7 @@ def test_observe_business_exception_still_logged_and_reported(monkeypatch):
 
 def test_observe_http200_business_failure_is_not_logged_as_success(monkeypatch, caplog):
     """ai-billing HTTP 200 + success=false：不能误报成功。"""
+
     class RejectedResponse:
         status_code = 200
         text = '{"success": false, "errorMsg": "bad field"}'
@@ -139,6 +141,7 @@ def test_observe_http200_business_failure_is_not_logged_as_success(monkeypatch, 
     monkeypatch.setattr(_observe_module.httpx, "Client", RejectedClient)
 
     import logging
+
     caplog.set_level(logging.DEBUG, logger="medmemory.observe")
 
     _observe_module._post_usage(
@@ -160,13 +163,15 @@ def test_observe_http200_business_failure_is_not_logged_as_success(monkeypatch, 
 
 def test_observe_report_failure_never_breaks_business(monkeypatch):
     """上报函数本身抛异常时，业务返回不受影响。"""
+
     def broken_post(*args, **kwargs):
         raise RuntimeError("network down")
 
     monkeypatch.setattr(_observe_module, "_post_usage", broken_post)
 
-    @observe(**NS, feature="interpret", model="qwen-max",
-             billing_url="http://billing/api/usage/report")
+    @observe(
+        **NS, feature="interpret", model="qwen-max", billing_url="http://billing/api/usage/report"
+    )
     def work(prompt: str) -> str:
         return "ok"
 
@@ -185,14 +190,14 @@ def test_observe_token_fallback_estimates_both_directions(monkeypatch):
     """无真实 token 时：prompt/completion 各自按字符数粗估，不只算输出。"""
     monkeypatch.setattr(_observe_module.httpx, "Client", FakeClient)
 
-    @observe(**NS, feature="tcm-qc", model="gpt-4o",
-             billing_url="http://billing/api/usage/report")
+    @observe(**NS, feature="tcm-qc", model="gpt-4o", billing_url="http://billing/api/usage/report")
     def work(prompt: str, extra: str = "") -> str:
         return "回答文本"
 
     work("一千个汉字的问题……" * 80, extra="补充……" * 10)
 
     import time
+
     for _ in range(20):
         if FakeClient.calls:
             break

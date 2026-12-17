@@ -119,7 +119,11 @@ def test_observe_real_ai_billing_e2e() -> None:
             """
         )
         with engine.connect() as conn:
-            daily = conn.execute(daily_query, {"dept_id": dept_id, "feature": feature}).mappings().first()
+            daily = (
+                conn.execute(daily_query, {"dept_id": dept_id, "feature": feature})
+                .mappings()
+                .first()
+            )
 
         assert daily is not None
         assert daily["calls"] == 1
@@ -132,7 +136,9 @@ def test_observe_real_ai_billing_e2e() -> None:
                 {"feature": feature},
             )
             conn.execute(
-                sqlalchemy.text("DELETE FROM ai_usage_daily WHERE dept_id = :dept_id AND feature = :feature"),
+                sqlalchemy.text(
+                    "DELETE FROM ai_usage_daily WHERE dept_id = :dept_id AND feature = :feature"
+                ),
                 {"dept_id": dept_id, "feature": feature},
             )
         engine.dispose()

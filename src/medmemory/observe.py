@@ -29,12 +29,12 @@ import os
 import uuid
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Callable, TypeVar
+from typing import Any, TypeVar
 
 import httpx
 
 from medmemory.domain.message import MedMessage, MessageRole
-from medmemory.integrations import _history, _text_of, ASSISTANT_KEYS, USER_KEYS
+from medmemory.integrations import ASSISTANT_KEYS, USER_KEYS, _history, _text_of
 from medmemory.stores import MedChatMessageHistory
 
 logger = logging.getLogger("medmemory.observe")
@@ -55,14 +55,18 @@ def _channel(value: Any, keys: tuple[str, ...]) -> str | None:
 def _append(history: MedChatMessageHistory, role: MessageRole, content: str | None) -> None:
     if not content or not content.strip():
         return
-    history.add_med_messages([MedMessage(
-        session_id=history.session_id,
-        tenant_id=history.tenant_id,
-        dept_id=history.dept_id,
-        patient_id=history.patient_id,
-        role=role,
-        content=content,
-    )])
+    history.add_med_messages(
+        [
+            MedMessage(
+                session_id=history.session_id,
+                tenant_id=history.tenant_id,
+                dept_id=history.dept_id,
+                patient_id=history.patient_id,
+                role=role,
+                content=content,
+            )
+        ]
+    )
 
 
 def _int_of(value: Any, keys: tuple[str, ...]) -> int | None:
@@ -128,7 +132,9 @@ def _post_usage(
         with httpx.Client(timeout=3.0) as client:
             response = client.post(url, json=payload, headers=headers)
             if response.status_code >= 400:
-                logger.warning("ai-billing 上报返回 HTTP %s: %s", response.status_code, response.text[:200])
+                logger.warning(
+                    "ai-billing 上报返回 HTTP %s: %s", response.status_code, response.text[:200]
+                )
                 return
 
             # ai-billing 常用 HTTP 200 + success=false + errorMsg 返回业务拒绝；
@@ -196,16 +202,20 @@ def observe(
             finally:
                 try:
                     # 1) 记忆：入参→患者，返回值→助手，异常→系统（与 @remember 一致）
-                    history = _history(backend, session_id, tenant_id, dept_id,
-                                       patient_id, **store_kwargs)
+                    history = _history(
+                        backend, session_id, tenant_id, dept_id, patient_id, **store_kwargs
+                    )
                     user_text = _channel(kwargs, USER_KEYS)
                     if user_text is None and args:
                         user_text = _channel(args[0], USER_KEYS)
                     _append(history, MessageRole.PATIENT, user_text)
                     _append(history, MessageRole.ASSISTANT, _channel(result, ASSISTANT_KEYS))
                     if error is not None:
-                        _append(history, MessageRole.SYSTEM,
-                                f"call failed: {type(error).__name__}: {error}")
+                        _append(
+                            history,
+                            MessageRole.SYSTEM,
+                            f"call failed: {type(error).__name__}: {error}",
+                        )
 
                     # 2) 成本：异步上报（token 由业务返回值自动抽，或按字符粗估）
                     if url:
@@ -217,10 +227,15 @@ def observe(
                         token = kwargs.get("billing_token") or env_token
                         _REPORT_POOL.submit(
                             _post_usage,
-                            url=url, token=token, request_id=request_id,
-                            dept_id=dept_id, patient_id=patient_id,
-                            feature=feature, model=model,
-                            prompt_tokens=prompt, completion_tokens=completion,
+                            url=url,
+                            token=token,
+                            request_id=request_id,
+                            dept_id=dept_id,
+                            patient_id=patient_id,
+                            feature=feature,
+                            model=model,
+                            prompt_tokens=prompt,
+                            completion_tokens=completion,
                         )
                 except Exception as exc:  # noqa: BLE001 - 双保险，观测永不破坏业务
                     logger.warning("observe failed, business result unaffected: %s", exc)

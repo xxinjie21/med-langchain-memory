@@ -15,7 +15,7 @@ from __future__ import annotations
 import functools
 import logging
 from collections.abc import Callable, Mapping
-from typing import Any, TypeVar, overload
+from typing import Any, Literal, TypeVar, overload
 
 from medmemory.domain.message import MedMessage, MessageRole
 from medmemory.stores import MedChatMessageHistory, StoreFactory
@@ -52,7 +52,7 @@ def _text_of(value: Any, keys: tuple[str, ...]) -> str | None:
 #: memory 后端的数据在实例里，必须按命名空间复用同一实例，
 #: 否则「装饰器写入」与「函数外读取」拿到的是两个空会话（真实使用也会踩到）。
 #: redis/mysql/es 后端数据外置，每次 create 无副作用，无需缓存。
-_MEMORY_STORES: dict[tuple[str, str, str, str, str], MedChatMessageHistory] = {}
+_MEMORY_STORES: dict[tuple[str, str, str, str], MedChatMessageHistory] = {}
 
 
 def _history(
@@ -90,14 +90,18 @@ def _append(history: MedChatMessageHistory, role: MessageRole, content: str | No
     """写一条消息；空内容直接跳过（不写空消息污染会话）。"""
     if not content or not content.strip():
         return
-    history.add_med_messages([MedMessage(
-        session_id=history.session_id,
-        tenant_id=history.tenant_id,
-        dept_id=history.dept_id,
-        patient_id=history.patient_id,
-        role=role,
-        content=content,
-    )])
+    history.add_med_messages(
+        [
+            MedMessage(
+                session_id=history.session_id,
+                tenant_id=history.tenant_id,
+                dept_id=history.dept_id,
+                patient_id=history.patient_id,
+                role=role,
+                content=content,
+            )
+        ]
+    )
 
 
 @overload
@@ -174,8 +178,9 @@ def remember(
             finally:
                 # 旁路写入：任何失败只记日志，绝不影响业务返回值/异常
                 try:
-                    history = _history(backend, session_id, tenant_id, dept_id,
-                                       patient_id, **store_kwargs)
+                    history = _history(
+                        backend, session_id, tenant_id, dept_id, patient_id, **store_kwargs
+                    )
                     if capture_args:
                         user_text = _text_of(kwargs, USER_KEYS)
                         if user_text is None and args:
@@ -186,7 +191,11 @@ def remember(
                         _append(history, MessageRole.ASSISTANT, assistant_text)
                     if error is not None:
                         # 异常也记一条系统消息，方便事后复盘「模型/服务失败前的上下文」
-                        _append(history, MessageRole.SYSTEM, f"业务调用失败: {type(error).__name__}: {error}")
+                        _append(
+                            history,
+                            MessageRole.SYSTEM,
+                            f"业务调用失败: {type(error).__name__}: {error}",
+                        )
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("remember failed, business result unaffected: %s", exc)
 
@@ -223,13 +232,14 @@ class MedMemoryContext:
     ) -> None:
         if not session_id or not session_id.strip():
             raise ValueError("session_id must not be blank")
-        self._history = _history(backend, session_id, tenant_id, dept_id,
-                                 patient_id, **store_kwargs)
+        self._history = _history(
+            backend, session_id, tenant_id, dept_id, patient_id, **store_kwargs
+        )
 
     def __enter__(self) -> MedMemoryContext:
         return self
 
-    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> bool:
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> Literal[False]:
         # 不吞异常：记忆层失败只记日志，业务异常照常抛出
         if exc_type is not None:
             try:
@@ -268,7 +278,6 @@ class MedMemoryContext:
             "patient_id": self._history.patient_id,
             "message_count": len(messages),
             "recent_messages": [
-                {"role": m.role.value, "content": m.content[:80]}
-                for m in messages[-limit:]
+                {"role": m.role.value, "content": m.content[:80]} for m in messages[-limit:]
             ],
         }

@@ -18,8 +18,9 @@ from medmemory.domain import MessageRole
 from medmemory.integrations import _MEMORY_STORES, _history
 from medmemory.stores import InMemoryMedHistory
 
-NS = dict(session_id="s-integration-001", tenant_id="hospital-a",
-          dept_id="cardiology", patient_id="p-001")
+NS = dict(
+    session_id="s-integration-001", tenant_id="hospital-a", dept_id="cardiology", patient_id="p-001"
+)
 
 
 @pytest.fixture(autouse=True)
@@ -81,6 +82,7 @@ def test_decorator_preserves_business_exception(history):
 
 def test_decorator_never_breaks_business_on_store_failure(monkeypatch):
     """记忆写入抛异常时，业务返回照常。"""
+
     def broken_create(*args, **kwargs):
         raise RuntimeError("storage down")
 
@@ -95,6 +97,7 @@ def test_decorator_never_breaks_business_on_store_failure(monkeypatch):
 
 def test_decorator_rejects_blank_session_id():
     with pytest.raises(ValueError, match="session_id"):
+
         @remember(session_id="", tenant_id="t")
         def f():
             return "x"
@@ -109,7 +112,9 @@ def test_context_manager_records_multiple_turns(history):
     messages = history.get_med_messages()
     assert len(messages) == 3
     assert [m.role for m in messages] == [
-        MessageRole.PATIENT, MessageRole.ASSISTANT, MessageRole.DOCTOR,
+        MessageRole.PATIENT,
+        MessageRole.ASSISTANT,
+        MessageRole.DOCTOR,
     ]
 
 
@@ -125,10 +130,9 @@ def test_context_manager_snapshot(history):
 
 
 def test_context_manager_preserves_exception(history):
-    with pytest.raises(ValueError, match="business error"):
-        with MedMemoryContext(**NS) as memory:
-            memory.say_patient("before")
-            raise ValueError("business error")
+    with pytest.raises(ValueError, match="business error"), MedMemoryContext(**NS) as memory:
+        memory.say_patient("before")
+        raise ValueError("business error")
 
     roles = [m.role for m in history.get_med_messages()]
     assert MessageRole.PATIENT in roles

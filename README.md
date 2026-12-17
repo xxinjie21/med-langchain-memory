@@ -153,10 +153,10 @@ pip install "medmemory[dev]"           # 开发/测试全套（含测试替身�
 ```python
 from medmemory import remember
 
-@remember(session_id="s-001", tenant_id="hospital-a",
-          dept_id="cardiology", patient_id="p-001")
+
+@remember(session_id="s-001", tenant_id="hospital-a", dept_id="cardiology", patient_id="p-001")
 def diagnose(symptom: str) -> str:
-    return llm.chat(symptom)   # 入参自动记为患者消息，返回值记为助手消息
+    return llm.chat(symptom)  # 入参自动记为患者消息，返回值记为助手消息
 ```
 
 `@remember` 从函数入参/返回值里按约定键名（`question` / `symptom` / `answer` / `response` 等）
@@ -183,9 +183,14 @@ with MedMemoryContext(session_id="s-001", tenant_id="hospital-a") as memory:
 ```python
 from medmemory import observe
 
+
 @observe(
-    session_id="s-001", tenant_id="hospital-a", dept_id="cardiology",
-    patient_id="p-001", feature="tcm-qc", model="gpt-4o",
+    session_id="s-001",
+    tenant_id="hospital-a",
+    dept_id="cardiology",
+    patient_id="p-001",
+    feature="tcm-qc",
+    model="gpt-4o",
     # 地址也支持环境变量 AI_BILLING_REPORT_URL / AI_BILLING_TOKEN
     billing_url="http://localhost:8080/api/usage/report",
 )
