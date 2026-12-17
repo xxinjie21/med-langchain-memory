@@ -9,6 +9,16 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping, Sequence
 
 from medmemory.config import MedMemorySettings
+from medmemory.domain.consolidation import (
+    DEFAULT_SUMMARY_THRESHOLD,
+    DEFAULT_SUMMARY_WINDOW,
+    REFLECTION_KIND,
+    SUMMARY_KIND,
+    build_summary_text,
+    consolidation_metadata,
+    select_reflections,
+    select_summary_window,
+)
 from medmemory.domain.memory_type import (
     MEMORY_TYPE,
     MemoryType,
@@ -60,6 +70,26 @@ def _message_payload(message: MedMessage) -> dict[str, object]:
     }
 
 
+def _memory_message(
+    history: MedChatMessageHistory,
+    content: str,
+    metadata: Mapping[str, str],
+    *,
+    created_at: int,
+) -> MedMessage:
+    """构造一条整合记忆（沿用会话命名空间，角色为 ``system``）。"""
+    return MedMessage(
+        session_id=history.session_id,
+        tenant_id=history.tenant_id,
+        dept_id=history.dept_id,
+        patient_id=history.patient_id,
+        role=MessageRole.SYSTEM,
+        content=content,
+        created_at=created_at,
+        metadata=dict(metadata),
+    )
+
+
 class MemoryTools:
     """记忆工具集合：每次调用通过工厂拿一个会话存储。
 
@@ -86,6 +116,7 @@ class MemoryTools:
         resolved = settings or MedMemorySettings()
         self._conflict_resolution = resolved.conflict_resolution
         self._include_invalidated = resolved.include_invalidated
+        self._consolidation = resolved.consolidation
         if hybrid_recall is None:
             hybrid_recall = HybridRecall(
                 default_channels(),
@@ -107,6 +138,11 @@ class MemoryTools:
     def include_invalidated(self) -> bool:
         """冲突消解开启时，召回是否包含已失效的记忆。"""
         return self._include_invalidated
+
+    @property
+    def consolidation(self) -> bool:
+        """是否启用分层整合（摘要 / 反思）。"""
+        return self._consolidation
 
     def _recall_messages(
         self,
@@ -323,19 +359,139 @@ class MemoryTools:
         history.clear()
         return {"cleared": True, "session_id": history.session_id}
 
-    def consolidate(self, session_id: str) -> dict[str, object]:
-        """生成结构化摘要（不调用 LLM）。
+    def consolidate(
+        self,
+        session_id: str,
+        *,
+        window: int | None = None,
+        threshold: int | None = None,
+        dry_run: bool = False,
+        reflect: bool = True,
+    ) -> dict[str, object]:
+        """生成结构化摘要；启用分层整合后写入摘要记忆与语义反思。
+
+        分层整合关闭（默认）时，本方法只返回条数、角色分布、总字符数与首末消息 id，
+        不写库、行为与原来一致；分层参数只在开启后生效，非法取值始终被拒绝。
+
+        开启后按两层整合：
+
+        * 摘要层：把最近 ``window`` 条之外的旧消息折叠成一条摘要记忆，
+          元数据记录来源 ID（可回看原文）；
+        * 反思层：按主题 / 实体分组，把组内最新结论提炼成 ``semantic`` 记忆，
+          元数据记录证据来源，重复反思会被去重。
+
+        ``dry_run`` 只返回将要写入的内容，不修改会话。
 
         参数:
             session_id: 会话 ID。
+            window: 保留原文的最近消息条数；缺省取 ``DEFAULT_SUMMARY_WINDOW``。
+            threshold: 触发摘要的最少候选条数；缺省取 ``DEFAULT_SUMMARY_THRESHOLD``。
+            dry_run: 为真时只做规划、不写入。
+            reflect: 是否执行反思层。
 
         返回:
-            条数、角色分布、总字符数、首末消息 id。
+            关闭时：条数、角色分布、总字符数、首末消息 id。
+            开启时：``message_count`` / ``dry_run`` / ``summary`` / ``reflections`` /
+            ``skipped``，每项整合记忆含正文、来源、取代关系与写入的 ``message_id``
+            （``dry_run`` 时为 ``None``）。
 
         异常:
-            ValueError: 会话 ID 为空时。
+            ValueError: 会话 ID 为空或分层参数非法时。
         """
+        if window is not None and window < 0:
+            raise ValueError("window must be non-negative")
+        if threshold is not None and threshold < 1:
+            raise ValueError("threshold must be a positive integer")
         history = self._history(session_id)
+        if not self._consolidation:
+            return self._consolidate_stats(history)
+        resolved_window = DEFAULT_SUMMARY_WINDOW if window is None else window
+        resolved_threshold = DEFAULT_SUMMARY_THRESHOLD if threshold is None else threshold
+        messages = history.get_med_messages()
+        window_plan = select_summary_window(
+            messages,
+            window=resolved_window,
+            threshold=resolved_threshold,
+        )
+        created_at = now_millis()
+        pending: list[MedMessage] = []
+        summary_report: dict[str, object] | None = None
+        if window_plan.summarized:
+            sources = window_plan.source_ids
+            metadata = consolidation_metadata(
+                SUMMARY_KIND,
+                sources,
+                valid_from=window_plan.summarized[0].created_at,
+                memory_type=MemoryType.EPISODIC,
+                supersedes=sources,
+            )
+            summary = _memory_message(
+                history,
+                build_summary_text(window_plan.summarized),
+                metadata,
+                created_at=created_at,
+            )
+            pending.append(summary)
+            summary_report = {
+                "kind": SUMMARY_KIND,
+                "memory_type": MemoryType.EPISODIC.value,
+                "content": summary.content,
+                "sources": list(sources),
+                "source_count": len(sources),
+                "supersedes": list(sources),
+                "message_id": None if dry_run else summary.message_id,
+            }
+        reflections: list[dict[str, object]] = []
+        skipped: list[dict[str, object]] = []
+        if reflect:
+            reflection_plan = select_reflections(messages)
+            for candidate in reflection_plan.candidates:
+                metadata = {
+                    **consolidation_metadata(
+                        REFLECTION_KIND,
+                        candidate.sources,
+                        valid_from=candidate.valid_from,
+                        memory_type=MemoryType.SEMANTIC,
+                        supersedes=candidate.supersedes,
+                    ),
+                    **candidate.key_metadata,
+                }
+                reflection = _memory_message(
+                    history,
+                    candidate.content,
+                    metadata,
+                    created_at=created_at,
+                )
+                pending.append(reflection)
+                reflections.append(
+                    {
+                        "kind": REFLECTION_KIND,
+                        "key": candidate.key,
+                        "memory_type": MemoryType.SEMANTIC.value,
+                        "content": candidate.content,
+                        "sources": list(candidate.sources),
+                        "source_count": len(candidate.sources),
+                        "supersedes": list(candidate.supersedes),
+                        "message_id": None if dry_run else reflection.message_id,
+                    }
+                )
+            skipped = [
+                {"kind": REFLECTION_KIND, "key": item.key, "reason": item.reason}
+                for item in reflection_plan.skipped
+            ]
+        if pending and not dry_run:
+            history.add_med_messages(pending)
+        return {
+            "session_id": history.session_id,
+            "message_count": len(messages),
+            "dry_run": dry_run,
+            "summary": summary_report,
+            "reflections": reflections,
+            "skipped": skipped,
+        }
+
+    def _consolidate_stats(self, history: MedChatMessageHistory) -> dict[str, object]:
+        """原有的结构化统计摘要（不分层、不写入）。"""
         messages = history.get_med_messages()
         roles: dict[str, int] = {}
         for message in messages:

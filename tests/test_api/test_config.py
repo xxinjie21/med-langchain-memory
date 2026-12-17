@@ -120,6 +120,18 @@ def test_rrf_k_accepts_zero_but_rejects_negative() -> None:
         MedMemorySettings(rrf_k=-1)
 
 
+def test_consolidation_defaults_are_off() -> None:
+    """分层整合默认关闭，保持既有 consolidate 行为。"""
+    assert MedMemorySettings().consolidation is False
+
+
+def test_consolidation_env_switch(monkeypatch: pytest.MonkeyPatch) -> None:
+    """MED_MEMORY_CONSOLIDATION 可开启分层整合。"""
+    monkeypatch.setenv("MED_MEMORY_CONSOLIDATION", "1")
+
+    assert MedMemorySettings().consolidation is True
+
+
 def test_conflict_resolution_defaults_are_off() -> None:
     """冲突消解默认关闭，且默认不返回已失效记忆。"""
     settings = MedMemorySettings()

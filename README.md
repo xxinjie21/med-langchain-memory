@@ -37,6 +37,7 @@
 | 混合召回 | 向量 / BM25 关键词 / 实体 / 新近度多通道排序，RRF 融合；默认关闭，通道失败自动跳过 |
 | 冲突消解 | 记忆带 `valid_from` / `valid_to` 与失效标记；同主题/同实体冲突时保留历史、默认只召回有效条目；默认关闭 |
 | 记忆类型 | 工作 / 语义 / 情景 / 程序性四类标签随消息落库；召回可按类型多选过滤（先过滤再截断 / 融合），未标记的条目按情景记忆处理 |
+| 分层整合 | 摘要层把窗口外的旧消息折叠成带来源 ID 的摘要记忆，反思层按主题 / 实体提炼语义记忆；显式工具触发、支持 dry-run，默认关闭 |
 | 并发与可用性 | Redis 分布式会话锁（看门狗续期 + 本地降级）、主备降级 + 熔断器 |
 | 隐私合规 | 字段级正则脱敏（手机号 / 身份证 / 病历号 / 床号），策略可按租户组合 |
 | API 层 | FastAPI 会话/消息/管理端点、API Key 鉴权 + 科室 scope 校验、统一异常与请求日志 |
@@ -370,7 +371,7 @@ python -m medmemory.mcp.server
 | `remember` | 写入一条医疗消息（`session_id` / `content` / `role` / 可选 `memory_type`） |
 | `recall` | 读取会话消息；给出 `query`（可选 `entities`）且启用混合召回时按相关度返回，否则返回最近 `limit` 条；`memory_types` 可按类型多选过滤 |
 | `forget` | 清空会话消息 |
-| `consolidate` | 生成结构化摘要（条数、角色分布、总字符数） |
+| `consolidate` | 生成结构化摘要；启用分层整合后按 `window` / `threshold` 写入摘要记忆并提炼语义反思（`dry_run` / `reflect` 可控） |
 
 **资源**
 
@@ -495,6 +496,41 @@ RRF 融合（其它类型的强关键词命中不进入候选）。不传 `memor
 MCP 工具签名：`remember(session_id, content, role, metadata, memory_type)`、
 `recall(session_id, limit, query, entities, memory_types)`，`memory_types` 为
 逗号分隔字符串。类型名大小写不敏感，非法取值抛 `ValueError`。
+
+---
+
+## 分层整合（摘要 / 反思）
+
+`MED_MEMORY_CONSOLIDATION=1` 时，`consolidate` 从「结构化统计」升级为两层整合；
+默认关闭时返回的字典与原来完全一致，也不写库。
+
+| 层 | 做什么 | `memory_type` | 关键元数据 |
+|---|---|---|---|
+| 摘要层 | 把最近 `window` 条之外的旧、低价值消息折叠成一条摘要记忆 | `episodic` | `consolidation=summary`、`sources`、`source_count`、`valid_from`、`supersedes` |
+| 反思层 | 按主题 / 实体分组，把组内最新结论提炼成稳定语义记忆 | `semantic` | `consolidation=reflection`、`sources`、`source_count`、`valid_from`、`supersedes`、`topic` / `entities` |
+
+- **窗口与阈值**：最近 `window` 条（默认 6）对话消息保留原文；窗口之外至少 `threshold` 条
+  （默认 2）候选才触发摘要。已整合的记忆、已被整合收录的来源、语义 / 程序性记忆不参与折叠。
+- **确定性摘要**：摘要正文是「角色 + 截断原文」的结构化拼接，不调用 LLM、不做文本理解。
+- **分组依据**：反思只按消息已有的 `topic` / `subject` / `entities` / `entity:*` 标签分组，
+  没有标签的消息不参与（本库不做实体抽取）。
+- **来源可回看**：`sources` 是逗号分隔的来源消息 ID，原文始终保留在会话历史里。
+- **反思去重**：同一主题下内容相同且来源已被覆盖时不重复写入；证据更新时新反思在
+  `supersedes` 里登记旧反思。
+- **dry-run**：`dry_run=True` 只返回将要写入的内容（`message_id` 为 `None`），不改会话。
+- **默认召回不变**：整合记忆就是普通消息，和原文一样参与时序召回 / 混合召回；
+  只有开启冲突消解后，`supersedes` 才会让被取代的条目默认不可见。
+
+MCP 工具签名：`consolidate(session_id, window=6, threshold=2, dry_run=False, reflect=True)`。
+
+| 环境变量 | 默认 | 说明 |
+|---|---|---|
+| `MED_MEMORY_CONSOLIDATION` | `false` | 分层整合总开关；关闭时 `consolidate` 只返回结构化统计 |
+
+```python
+tools.consolidate("s-1", window=6, dry_run=True)  # 先看会写入什么
+tools.consolidate("s-1")  # 真正写入摘要 + 反思
+```
 
 ---
 

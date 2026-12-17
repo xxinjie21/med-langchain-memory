@@ -12,6 +12,7 @@ from collections.abc import Callable
 
 from mcp.server.fastmcp import FastMCP
 
+from medmemory.domain.consolidation import DEFAULT_SUMMARY_THRESHOLD, DEFAULT_SUMMARY_WINDOW
 from medmemory.mcp.tools import MemoryTools
 from medmemory.stores.base import MedChatMessageHistory
 from medmemory.stores.factory import StoreFactory
@@ -69,9 +70,26 @@ def build_server(history_factory: Callable[[str], MedChatMessageHistory]) -> Fas
         return tools.forget(session_id)
 
     @server.tool()
-    def consolidate(session_id: str) -> dict[str, object]:
-        """生成会话的结构化摘要。"""
-        return tools.consolidate(session_id)
+    def consolidate(
+        session_id: str,
+        window: int = DEFAULT_SUMMARY_WINDOW,
+        threshold: int = DEFAULT_SUMMARY_THRESHOLD,
+        dry_run: bool = False,
+        reflect: bool = True,
+    ) -> dict[str, object]:
+        """生成会话的结构化摘要。
+
+        启用分层整合（MED_MEMORY_CONSOLIDATION=1）后：window 为保留原文的最近消息数，
+        threshold 为触发摘要的最少候选条数，dry_run 只规划不写入，
+        reflect 控制是否提炼语义反思。
+        """
+        return tools.consolidate(
+            session_id,
+            window=window,
+            threshold=threshold,
+            dry_run=dry_run,
+            reflect=reflect,
+        )
 
     @server.resource(
         "session://memory/{session_id}",

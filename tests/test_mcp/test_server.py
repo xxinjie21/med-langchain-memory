@@ -28,6 +28,16 @@ def test_build_server_registers_the_memory_tools() -> None:
     assert {tool.name for tool in tools} == EXPECTED_TOOLS
 
 
+def test_consolidate_tool_exposes_layered_parameters() -> None:
+    """consolidate 工具签名包含分层整合参数（开关在工具层判定）。"""
+    server = build_server(_factory)
+
+    tools = {tool.name: tool for tool in asyncio.run(server.list_tools())}
+
+    properties = tools["consolidate"].inputSchema["properties"]
+    assert {"session_id", "window", "threshold", "dry_run", "reflect"} <= set(properties)
+
+
 def test_build_server_registers_the_memory_resource() -> None:
     server = build_server(_factory)
 
