@@ -34,6 +34,7 @@
 | 统一序列化协议 | Protobuf 二进制 + 冻结字段号，跨语言（Java / Go / Python）互通 |
 | 会话生命周期 | TTL 自动归档、软删除与合规保留期、快照备份/恢复、跨存储迁移（断点续传） |
 | 上下文工程 | 时序窗口裁剪 → LLM 摘要压缩 → Token 预算裁剪，三级可组合流水线 |
+| 混合召回 | 向量 / BM25 关键词 / 实体 / 新近度多通道排序，RRF 融合；默认关闭，通道失败自动跳过 |
 | 并发与可用性 | Redis 分布式会话锁（看门狗续期 + 本地降级）、主备降级 + 熔断器 |
 | 隐私合规 | 字段级正则脱敏（手机号 / 身份证 / 病历号 / 床号），策略可按租户组合 |
 | API 层 | FastAPI 会话/消息/管理端点、API Key 鉴权 + 科室 scope 校验、统一异常与请求日志 |
@@ -114,6 +115,7 @@ src/medmemory/
 ├── stores/        # 存储适配器：内存 / 文件 / Redis / MySQL / ES，统一接口 + 工厂注册
 ├── lifecycle/     # 会话生命周期：TTL 归档、快照备份、跨存储迁移、合规保留
 ├── privacy/       # 字段级正则脱敏（手机号 / 身份证 / 病历号 / 床号）
+├── retrieval/     # 混合召回：向量/BM25/实体/新近度通道 + RRF 融合 + 评测指标
 ├── runnable/      # 医疗增强 Runnable：租户隔离、Token 裁剪、LLM 摘要、并发锁、降级熔断
 ├── api/           # FastAPI 会话管理接口
 ├── testing/       # 集成测试支撑：探针/开关、CI 前置守卫、分片计划、集群演练、JUnit 趋势、分片聚合与总账基线对比、夜间看板渲染（纯标准库）
@@ -359,7 +361,7 @@ python -m medmemory.mcp.server
 | 名称 | 说明 |
 |---|---|
 | `remember` | 写入一条医疗消息（`session_id` / `content` / `role`） |
-| `recall` | 读取会话最近的消息（可选 `limit`） |
+| `recall` | 读取会话消息；给出 `query`（可选 `entities`）且启用混合召回时按相关度返回，否则返回最近 `limit` 条 |
 | `forget` | 清空会话消息 |
 | `consolidate` | 生成结构化摘要（条数、角色分布、总字符数） |
 
@@ -368,6 +370,52 @@ python -m medmemory.mcp.server
 | URI | 说明 |
 |---|---|
 | `session://memory/{session_id}` | 会话记忆快照（JSON）：会话命名空间、消息总数，以及最近 5 条消息的角色与内容摘要（单条正文超过 80 字符时截断） |
+
+---
+
+## 混合召回（RRF）
+
+`MemoryTools.recall` 在给出查询文本且启用混合召回时，会把会话内全部消息交给
+`medmemory.retrieval` 做多通道排序，再用 RRF 融合：
+
+| 通道 | 依据 | 不可用时 |
+|---|---|---|
+| `vector` | 查询与消息的向量余弦相似度 | 未注入嵌入函数，或候选没有向量 |
+| `keyword` | BM25（文本字段） | 查询没有有效词元 |
+| `entity` | 查询实体与消息实体标签的重合数 | 调用方没有给出查询实体 |
+| `recency` | `created_at` 从新到旧 | 消息全都没有时间戳 |
+
+融合公式 `score(doc) = Σ 1/(k + rank_i)`，`k` 默认 60。任一通道抛异常或返回空列表时
+只跳过该通道，其余通道照常融合。开关关闭（默认）时 `recall` 仍返回最近 `limit` 条、
+时序升序，结果与原来完全一致。
+
+| 环境变量 | 默认 | 说明 |
+|---|---|---|
+| `MED_MEMORY_HYBRID_RECALL` | `false` | 混合召回总开关 |
+| `MED_MEMORY_RRF_K` | `60` | RRF 融合常数 k |
+
+MCP 工具的签名相应扩展为 `recall(session_id, limit=10, query="", entities="")`
+（`entities` 为逗号分隔字符串）。Python 侧可直接装配自定义通道：
+
+```python
+from medmemory.mcp.tools import MemoryTools
+from medmemory.retrieval import HybridRecall, HybridRecallConfig, default_channels
+
+hybrid = HybridRecall(
+    default_channels(embed_query=my_embedder),  # 注入后多一个 vector 通道
+    HybridRecallConfig(enabled=True, rrf_k=60),
+)
+tools = MemoryTools(history_factory, hybrid)
+```
+
+消息的实体标签来自元数据约定键：`entities`（逗号分隔）与 `entity:*`；本库不做实体抽取。
+
+离线对比脚本（固定医疗记忆集，基线 = 仅新近度，混合 = 关键词 + 实体 + 新近度）：
+
+```bash
+python scripts/hybrid_recall_benchmark.py          # 逐查询 recall@3 / MRR 对比表
+python scripts/hybrid_recall_benchmark.py --check  # 混合 MRR 不高于基线时退出码 1
+```
 
 ---
 

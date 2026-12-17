@@ -9,6 +9,7 @@ from typing import cast
 import pytest
 
 from medmemory.mcp.tools import SNAPSHOT_PREVIEW_CHARS, MemoryTools
+from medmemory.retrieval import HybridRecall, HybridRecallConfig, default_channels
 from medmemory.stores.memory_store import InMemoryMedHistory
 
 TENANT = "hosp-a"
@@ -16,9 +17,8 @@ DEPT = "cardio"
 PATIENT = "p-1"
 
 
-@pytest.fixture
-def tools() -> MemoryTools:
-    """每个测试用独立租户，避免内存存储的跨实例共享造成测试串扰。"""
+def _tools_with(hybrid: HybridRecall | None) -> MemoryTools:
+    """用独立租户装配工具实例，避免内存存储的跨实例共享造成测试串扰。"""
     tenant = f"{TENANT}-{uuid.uuid4().hex[:8]}"
     stores: dict[str, InMemoryMedHistory] = {}
 
@@ -30,7 +30,25 @@ def tools() -> MemoryTools:
             ),
         )
 
-    return MemoryTools(factory)
+    return MemoryTools(factory, hybrid)
+
+
+@pytest.fixture
+def tools() -> MemoryTools:
+    """默认装配（混合召回开关取环境变量，未设置时为关闭）。"""
+    return _tools_with(None)
+
+
+@pytest.fixture
+def hybrid_tools() -> MemoryTools:
+    """启用混合召回（关键词/实体/新近度三通道）。"""
+    return _tools_with(HybridRecall(default_channels(), HybridRecallConfig(enabled=True)))
+
+
+@pytest.fixture
+def legacy_tools() -> MemoryTools:
+    """显式关闭混合召回，用于对照原有时序召回行为。"""
+    return _tools_with(HybridRecall(default_channels(), HybridRecallConfig(enabled=False)))
 
 
 def test_remember_then_recall(tools: MemoryTools) -> None:
@@ -174,3 +192,59 @@ def test_snapshot_is_isolated_between_tenants() -> None:
     recent_b = cast(list[dict[str, str]], snapshot_b["recent_messages"])
     assert [m["content"] for m in recent_a] == ["A 的消息"]
     assert [m["content"] for m in recent_b] == ["B 的消息"]
+
+
+def test_recall_without_query_returns_recent_messages_in_chronological_order(
+    legacy_tools: MemoryTools,
+) -> None:
+    """不给查询时保持原有时序语义：最近 limit 条，时间升序。"""
+    for content in ("第一条", "第二条", "第三条"):
+        legacy_tools.remember("s-1", content)
+
+    assert [m["content"] for m in legacy_tools.recall("s-1", limit=2)] == ["第二条", "第三条"]
+
+
+def test_recall_with_query_stays_legacy_when_hybrid_disabled(
+    legacy_tools: MemoryTools,
+) -> None:
+    """开关关闭时，即使给出 query 也不改变原召回结果与返回形状。"""
+    for content in ("头晕", "高血压", "复查"):
+        legacy_tools.remember("s-1", content)
+
+    recalled = legacy_tools.recall("s-1", query="头晕")
+
+    assert [m["content"] for m in recalled] == ["头晕", "高血压", "复查"]
+    assert all("score" not in message for message in recalled)
+
+
+def test_recall_with_query_uses_hybrid_ranking(hybrid_tools: MemoryTools) -> None:
+    """开启后按 RRF 融合得分返回，并附带 score / ranks。"""
+    hybrid_tools.remember("s-1", "患者主诉头晕三天")
+    hybrid_tools.remember("s-1", "患者有高血压病史")
+    hybrid_tools.remember("s-1", "建议监测血压")
+
+    recalled = hybrid_tools.recall("s-1", query="头晕")
+
+    assert recalled[0]["content"] == "患者主诉头晕三天"
+    assert recalled[0]["score"] > 0
+    ranks = cast(dict[str, int], recalled[0]["ranks"])
+    assert ranks["keyword"] == 1
+
+
+def test_recall_hybrid_rejects_non_positive_limit(hybrid_tools: MemoryTools) -> None:
+    """边界：混合召回路径同样校验 limit。"""
+    with pytest.raises(ValueError, match="limit"):
+        hybrid_tools.recall("s-1", limit=0, query="头晕")
+
+
+def test_memory_tools_reads_hybrid_switch_from_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """默认装配读取 MED_MEMORY_HYBRID_RECALL / MED_MEMORY_RRF_K。"""
+    monkeypatch.setenv("MED_MEMORY_HYBRID_RECALL", "1")
+    monkeypatch.setenv("MED_MEMORY_RRF_K", "30")
+
+    tools = _tools_with(None)
+
+    assert tools.hybrid_recall.enabled is True
+    assert tools.hybrid_recall.rrf_k == 30

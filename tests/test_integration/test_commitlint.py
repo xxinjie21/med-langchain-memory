@@ -125,6 +125,7 @@ class TestLintMessage:
         assert isinstance(ALLOWED_SCOPES, tuple)
         assert "feat" in ALLOWED_TYPES
         assert "stores" in ALLOWED_SCOPES
+        assert "retrieval" in ALLOWED_SCOPES
 
 
 class TestParseGitLogMessages:

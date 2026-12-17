@@ -16,6 +16,7 @@ from medmemory.config import (
     PACKAGE_LOGGER_NAME,
     MedMemorySettings,
 )
+from medmemory.retrieval import DEFAULT_RRF_K
 
 
 def test_defaults_are_stable() -> None:
@@ -91,3 +92,29 @@ def test_logger_and_env_prefix_constants() -> None:
     assert PACKAGE_LOGGER_NAME == "medmemory"
     assert ACCESS_LOGGER_NAME == PACKAGE_LOGGER_NAME + ".api.access"
     assert ENV_PREFIX == "MED_MEMORY_"
+
+
+def test_hybrid_recall_defaults_are_off() -> None:
+    """混合召回默认关闭，RRF k 与检索层默认值一致。"""
+    settings = MedMemorySettings()
+
+    assert settings.hybrid_recall is False
+    assert settings.rrf_k == DEFAULT_RRF_K
+
+
+def test_hybrid_recall_env_switch(monkeypatch: pytest.MonkeyPatch) -> None:
+    """MED_MEMORY_HYBRID_RECALL / MED_MEMORY_RRF_K 可覆盖默认值。"""
+    monkeypatch.setenv("MED_MEMORY_HYBRID_RECALL", "1")
+    monkeypatch.setenv("MED_MEMORY_RRF_K", "30")
+
+    settings = MedMemorySettings()
+
+    assert settings.hybrid_recall is True
+    assert settings.rrf_k == 30
+
+
+def test_rrf_k_accepts_zero_but_rejects_negative() -> None:
+    """边界：k=0 数学上合法；负数拒绝。"""
+    assert MedMemorySettings(rrf_k=0).rrf_k == 0
+    with pytest.raises(PydanticValidationError):
+        MedMemorySettings(rrf_k=-1)

@@ -42,6 +42,8 @@ class MedMemorySettings(BaseSettings):
         log_level: 包级 logger 的日志级别。
         request_id_header: 请求追踪 ID 的 HTTP 头名（透传已有值或自动生成）。
         docs_enabled: 是否挂载 ``/docs``、``/redoc`` 与 OpenAPI 文档。
+        hybrid_recall: 是否启用混合召回（多通道 + RRF 融合）；默认关闭。
+        rrf_k: RRF 融合常数 k，非负。
     """
 
     model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, extra="ignore", frozen=True)
@@ -51,6 +53,8 @@ class MedMemorySettings(BaseSettings):
     log_level: LogLevel = "INFO"
     request_id_header: str = Field(default="X-Request-ID", min_length=1)
     docs_enabled: bool = True
+    hybrid_recall: bool = False
+    rrf_k: int = Field(default=60, ge=0)
 
     @property
     def docs_url(self) -> str | None:

@@ -36,9 +36,20 @@ def build_server(history_factory: Callable[[str], MedChatMessageHistory]) -> Fas
         return tools.remember(session_id, content, role)
 
     @server.tool()
-    def recall(session_id: str, limit: int = 10) -> list[dict[str, object]]:
-        """读取会话最近的消息。"""
-        return tools.recall(session_id, limit)
+    def recall(
+        session_id: str,
+        limit: int = 10,
+        query: str = "",
+        entities: str = "",
+    ) -> list[dict[str, object]]:
+        """读取会话消息；给出 query 且启用混合召回时按相关度返回（entities 逗号分隔）。"""
+        parsed_entities = [part.strip() for part in entities.split(",") if part.strip()]
+        return tools.recall(
+            session_id,
+            limit,
+            query=query or None,
+            entities=parsed_entities or None,
+        )
 
     @server.tool()
     def forget(session_id: str) -> dict[str, object]:

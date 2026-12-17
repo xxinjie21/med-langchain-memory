@@ -66,6 +66,7 @@ ALLOWED_SCOPES: tuple[str, ...] = (
     "lifecycle",
     "privacy",
     "proto",
+    "retrieval",
     "runnable",
     "serde",
     "stores",
