@@ -11,7 +11,9 @@
 from __future__ import annotations
 
 import importlib
+import sys
 
+import httpx
 import pytest
 
 from medmemory import observe
@@ -19,7 +21,8 @@ from medmemory.domain import MessageRole
 from medmemory.integrations import _MEMORY_STORES, _history
 from medmemory.stores import InMemoryMedHistory
 
-# 顶层导出了 observe 函数，会遮蔽同名模块；用 importlib 拿真实模块做 monkeypatch
+# 顶层导出了 observe 函数，会遮蔽同名模块；用 importlib 拿真实模块做 monkeypatch。
+# httpx 在 observe 内部按需导入，因此补丁打在真实 httpx 模块上。
 _observe_module = importlib.import_module("medmemory.observe")
 
 NS = dict(
@@ -68,7 +71,7 @@ def reset_fake_client():
 
 
 def test_observe_writes_memory_and_reports_usage(monkeypatch):
-    monkeypatch.setattr(_observe_module.httpx, "Client", FakeClient)
+    monkeypatch.setattr(httpx, "Client", FakeClient)
 
     @observe(**NS, feature="tcm-qc", model="gpt-4o", billing_url="http://billing/api/usage/report")
     def diagnose(symptom: str) -> dict:
@@ -108,7 +111,7 @@ def test_observe_writes_memory_and_reports_usage(monkeypatch):
 
 
 def test_observe_business_exception_still_logged_and_reported(monkeypatch):
-    monkeypatch.setattr(_observe_module.httpx, "Client", FakeClient)
+    monkeypatch.setattr(httpx, "Client", FakeClient)
     monkeypatch.setattr(_observe_module._REPORT_POOL, "submit", lambda *a, **k: None)
 
     @observe(**NS, feature="med-qa", model="deepseek-chat")
@@ -138,7 +141,7 @@ def test_observe_http200_business_failure_is_not_logged_as_success(monkeypatch, 
         def post(self, url, json, headers):
             return RejectedResponse()
 
-    monkeypatch.setattr(_observe_module.httpx, "Client", RejectedClient)
+    monkeypatch.setattr(httpx, "Client", RejectedClient)
 
     import logging
 
@@ -188,7 +191,7 @@ def test_observe_requires_session_and_feature():
 
 def test_observe_token_fallback_estimates_both_directions(monkeypatch):
     """无真实 token 时：prompt/completion 各自按字符数粗估，不只算输出。"""
-    monkeypatch.setattr(_observe_module.httpx, "Client", FakeClient)
+    monkeypatch.setattr(httpx, "Client", FakeClient)
 
     @observe(**NS, feature="tcm-qc", model="gpt-4o", billing_url="http://billing/api/usage/report")
     def work(prompt: str, extra: str = "") -> str:
@@ -209,3 +212,23 @@ def test_observe_token_fallback_estimates_both_directions(monkeypatch):
     assert payload["promptTokens"] > 0
     assert payload["completionTokens"] >= 1
     assert "cost" not in payload
+
+
+def test_post_usage_without_httpx_only_warns(monkeypatch, caplog):
+    """没有 httpx 时成本上报降级为告警，不抛异常。"""
+    monkeypatch.setitem(sys.modules, "httpx", None)
+
+    with caplog.at_level("WARNING"):
+        _observe_module._post_usage(
+            url="http://billing/api/usage/report",
+            token="",
+            request_id="r-1",
+            dept_id="cardiology",
+            patient_id="p-001",
+            feature="tcm-qc",
+            model="gpt-4o",
+            prompt_tokens=1,
+            completion_tokens=1,
+        )
+
+    assert "httpx" in caplog.text

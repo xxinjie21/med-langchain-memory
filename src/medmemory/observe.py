@@ -31,8 +31,6 @@ from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, TypeVar
 
-import httpx
-
 from medmemory.domain.message import MedMessage, MessageRole
 from medmemory.integrations import ASSISTANT_KEYS, USER_KEYS, _history, _text_of
 from medmemory.stores import MedChatMessageHistory
@@ -128,6 +126,13 @@ def _post_usage(
     headers = {"Content-Type": "application/json"}
     if token:
         headers["token"] = token
+    try:
+        # httpx 只服务于成本上报这一旁路能力：核心包不强制安装，
+        # 缺失时降级为告警，记忆写入与业务返回值都不受影响。
+        import httpx
+    except ImportError:
+        logger.warning("ai-billing 上报需要 httpx（pip install httpx），已跳过本次上报")
+        return
     try:
         with httpx.Client(timeout=3.0) as client:
             response = client.post(url, json=payload, headers=headers)
