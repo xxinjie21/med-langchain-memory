@@ -3,13 +3,21 @@
 [![CI](https://github.com/xxinjie21/medmemory/actions/workflows/ci.yml/badge.svg)](https://github.com/xxinjie21/medmemory/actions/workflows/ci.yml)
 [![Integration nightly](https://img.shields.io/github/actions/workflow/status/xxinjie21/medmemory/integration.yml?branch=main&label=integration%20nightly)](https://github.com/xxinjie21/medmemory/actions/workflows/integration.yml)
 [![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/)
-[![License](https://img.shields.io/badge/license-Apache--2.0-green.svg)](./LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](https://opensource.org/licenses/MIT)
 [![Ruff](https://img.shields.io/badge/lint-ruff-261230.svg)](https://github.com/astral-sh/ruff)
 [![Mypy](https://img.shields.io/badge/types-mypy%20strict-blue.svg)](https://mypy-lang.org/)
 
 > Spring AI 医疗问答的记忆服务 · Medical-grade distributed memory middleware for the Spring AI medical Q&A backend（Python 3.11+ / LangChain）
 
 它是 [`springai-med-qa`](https://github.com/xxinjie21/springai-med-qa)（Spring AI 医疗问答后端）的**记忆服务**：面向医院医患问诊会话，只负责对话历史的「存、管、取」，不内置任何 NLP / 中文分词 / 实体抽取逻辑。两仓库存储字段、键规范、序列化协议严格对齐，数据可互通；Java 侧可经 MCP 或 REST 调用，也可直接共享同一套存储。
+
+## 亮点 / Highlights
+
+- **AI 问诊会话的记忆中间件**：只负责对话历史的存、管、取，零 NLP 依赖；字段级正则脱敏、多租户科室隔离、到期自动归档。与 [springai-med-qa](https://github.com/xxinjie21/springai-med-qa) 存储字段、键规范、Protobuf 序列化协议对齐，Java 侧经 MCP stdio 或 REST 接入。
+- **多通道混合召回 + RRF 融合**：向量 / BM25 关键词 / 实体 / 新近度四通道排序，通道失败自动跳过；配套记忆类型多选过滤、时间有效期冲突消解、摘要 / 反思分层整合。
+- **六种存储后端热插拔**：内存 / 文件 / Redis 单机 / Redis 集群 / MySQL 16 张分表 / ES 归档，装饰器注册、可选依赖缺失自动降级；Protobuf 二进制跨语言互通；REST API 与 MCP 双入口，hatchling 打包可安装发布。
+- **离线记忆评测**：12 场景 / 96 条记忆 / 25 题合成集（虚构患者，无真实患者信息）；混合召回 recall@3 0.940 / MRR 0.927 / nDCG@3 0.917，混合 + 类型过滤 1.000 / 0.980 / 0.985，混合 + 冲突消解 0.940 / 0.933 / 0.923（详见下文「记忆评测」章节）。
+- **工程质量门禁**：全量 pytest 2624 passed / 134 skipped（fakeredis / SQLite 内存替身，无需真实中间件）；ruff check 与 ruff format 全过；mypy strict（83 源文件）无类型问题。
 
 📖 **文档**：[对外存储规范](./docs/storage-spec.md) ｜ [架构与设计决策](./docs/architecture.md) ｜ [迭代路线图](./ROADMAP.md)
 
@@ -626,6 +634,16 @@ python scripts/memory_eval.py --check               # 回归门禁，不达标�
 另外要求混合召回的 MRR 与 nDCG 都**严格高于**时序基线。改动召回、类型过滤或冲突消解
 逻辑后跑一次 `--check`，低于阈值即视为回归。
 
+**本地实测结果**（k=3、证据预算=5，数据集 `scripts/data/medical_memory_eval.jsonl`，复现命令
+`python scripts/memory_eval.py`）：
+
+| 模式 | recall@3 | MRR | nDCG@3 | evidence coverage@5 |
+| --- | --- | --- | --- | --- |
+| 时序召回（基线） | 0.380 | 0.397 | 0.283 | 0.800 |
+| 混合召回 | 0.940 | 0.927 | 0.917 | 0.960 |
+| 混合 + 类型过滤 | 1.000 | 0.980 | 0.985 | 1.000 |
+| 混合 + 冲突消解 | 0.940 | 0.933 | 0.923 | 0.960 |
+
 ---
 
 ## 统一存储对接规范（与 springai-med-qa 互通）
@@ -999,4 +1017,4 @@ python -m medmemory.changelog --log-file commits.txt --output notes.md  # 离线
 
 ## License
 
-Apache-2.0
+MIT
