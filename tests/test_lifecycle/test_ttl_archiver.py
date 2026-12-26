@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import ClassVar
 
 import pytest
-from conftest import NAMESPACE, make_messages
+from lifecycle_support import NAMESPACE, make_messages
 
 from medmemory.domain.session import SessionStatus
 from medmemory.exceptions import StorageError

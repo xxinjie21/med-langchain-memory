@@ -1,6 +1,7 @@
 """test_lifecycle 共享测试替身：隔离的内存存储与消息工厂。
 
-注意：本目录不放置 ``__init__.py``，靠 pytest 注入 ``src`` 路径引入被测模块。
+被测模块由 pytest 注入 ``src`` 路径引入；本模块用独立文件名供同目录测试导入，
+避免与集成测试目录的 ``conftest.py`` 重名导致导入错位。
 """
 
 from __future__ import annotations

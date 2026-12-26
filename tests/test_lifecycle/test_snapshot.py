@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 
 import pytest
-from conftest import NAMESPACE, FakeHistory, make_messages
+from lifecycle_support import NAMESPACE, FakeHistory, make_messages
 
 from medmemory.exceptions import (
     IntegrityError,
