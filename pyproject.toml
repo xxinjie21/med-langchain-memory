@@ -20,7 +20,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "langchain-core>=0.3,<0.4",
+    "langchain-core>=1.0,<2",
     "pydantic>=2.7,<3",
     "pydantic-settings>=2.3,<3",
     "protobuf>=5.26,<6",

@@ -49,7 +49,7 @@
 
 | 层次 | 技术 | 用途 |
 |---|---|---|
-| 框架基础 | LangChain（`langchain-core`） | 实现 `BaseChatMessageHistory`，增强 `RunnableWithMessageHistory` |
+| 框架基础 | LangChain（`langchain-core` 1.x，`>=1.0,<2`） | 实现 `BaseChatMessageHistory`，增强 `RunnableWithMessageHistory` |
 | 数据建模 | Pydantic v2 + pydantic-settings | 消息 / 会话强类型实体、配置管理 |
 | 序列化 | Protobuf | 统一二进制编码，跨语言与 Java 项目互通 |
 | 存储引擎 | redis-py（Cluster） / SQLAlchemy + MySQL / elasticsearch-py | 热会话、持久化分表、冷归档 |
@@ -130,7 +130,7 @@ src/medmemory/
 
 ## 安装
 
-核心包仅依赖 `langchain-core` / `pydantic` / `protobuf`（内存与文件后端开箱可用），
+核心包仅依赖 `langchain-core`（1.x）/ `pydantic` / `protobuf`（内存与文件后端开箱可用），
 其余后端与能力按需安装 extras：
 
 ```bash
