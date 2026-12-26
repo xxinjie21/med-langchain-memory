@@ -46,21 +46,24 @@ def test_build_server_registers_the_memory_resource() -> None:
     assert {template.uriTemplate for template in templates} == EXPECTED_RESOURCE_TEMPLATES
 
 
+def _call_tool(server, name: str, arguments: dict) -> list:
+    """兼容 mcp 1.9 与 1.30 的 call_tool 返回：后者会把内容列表包在元组首位。"""
+    result = asyncio.run(server.call_tool(name, arguments))
+    return result[0] if isinstance(result, tuple) else result
+
+
 def test_remember_and_recall_expose_memory_types() -> None:
     """工具签名透传 memory_type / memory_types：写入标记类型，召回按类型过滤。"""
     server = build_server(_factory)
     session_id = f"types-{uuid.uuid4().hex[:8]}"
-    asyncio.run(
-        server.call_tool(
-            "remember",
-            {"session_id": session_id, "content": "高血压病史", "memory_type": "semantic"},
-        )
+    _call_tool(
+        server,
+        "remember",
+        {"session_id": session_id, "content": "高血压病史", "memory_type": "semantic"},
     )
-    asyncio.run(server.call_tool("remember", {"session_id": session_id, "content": "头晕三天"}))
+    _call_tool(server, "remember", {"session_id": session_id, "content": "头晕三天"})
 
-    contents = asyncio.run(
-        server.call_tool("recall", {"session_id": session_id, "memory_types": "semantic"})
-    )
+    contents = _call_tool(server, "recall", {"session_id": session_id, "memory_types": "semantic"})
 
     # 列表结果的每个元素各是一条 TextContent（JSON 文本）。
     payload = [json.loads(item.text) for item in contents]
